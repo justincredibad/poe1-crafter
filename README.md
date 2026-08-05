@@ -1,0 +1,235 @@
+# poe1-crafter
+
+Estimates how many crafting actions (and how much currency) it costs to
+craft a specific item in Path of Exile 1, and scans a catalog of candidate
+crafts to find which ones are actually worth doing.
+
+Inspired by Denny Britz's [*Solving Path of Exile item crafting with
+Reinforcement Learning*](https://dennybritz.com/posts/poe-crafting/), which
+frames PoE crafting as a model-based RL problem: states are "what's on the
+item right now", actions are the currency orbs, and the optimal policy is
+whatever minimizes expected cost to reach a target. This project uses the
+same framing (a Markov Decision Process solved for its optimal policy)
+built on top of the real, current game data rather than a toy model.
+
+## What it actually does
+
+1. **Loads the real affix pool.** [RePoE](https://github.com/brather1ng/RePoE)
+   mirrors Path of Exile's mod data (spawn weights, tags, tiers, essences,
+   fossils) straight out of the game client. `data/repoe/*.json` is a
+   snapshot of it, checked into this repo so the model doesn't depend on
+   any particular network access to run.
+2. **Builds a Markov Decision Process per (base item, target mods).**
+   States track which target mods are locked in, which are permanently
+   blocked (their mod group got used by something else), and how many
+   affix slots are filled. Actions are the classic currency items
+   (Transmutation, Alteration, Augmentation, Regal, Exalted, Chaos,
+   Alchemy, targeted Essences). Transition probabilities come from the
+   real per-mod spawn weights, not guesses.
+3. **Solves it exactly.** `markov.py` implements both value iteration and
+   policy iteration for finite MDPs / absorbing Markov chains. The solver
+   automatically discovers which strategy is cheapest for a given item and
+   target -- it isn't told "use alt-regal" or "use chaos spam", it finds
+   whichever mix is actually optimal, including strategies that blend
+   several currencies.
+4. **Cross-checks itself with Monte Carlo simulation.** The MDP uses one
+   documented approximation (see below); `simulate.py` plays out the
+   discovered policy against literal weighted-without-replacement rolls
+   over the real mod pool, so the analytical answer can be checked against
+   ground truth.
+5. **Turns cost into profit.** `scan.py` combines expected crafting cost
+   with a price book (poe.ninja currency/essence prices, or a hand-entered
+   market estimate for the finished item) to rank a catalog of candidate
+   crafts by expected profit.
+
+## Install
+
+```
+pip install -e .
+```
+
+## Usage
+
+Solve one item:
+
+```
+poe1craft craft "Agate Amulet" --ilvl 85 \
+    --prefix IncreasedLife:4 --suffix IncreasedCastSpeed:2
+```
+
+```
+Agate Amulet (ilvl 85)
+  target: IncreasedLife (top 4) [prefix] -> ['IncreasedLife5', 'IncreasedLife6', 'IncreasedLife7', 'IncreasedLife8']
+  target: IncreasedCastSpeed (top 2) [suffix] -> ['IncreasedCastSpeed3', 'IncreasedCastSpeed4']
+  expected currency cost: 35.632 chaos-equivalent
+  expected steps (currency uses): 1775.336
+  first action: Orb of Transmutation
+```
+
+`--prefix GROUP:N` / `--suffix GROUP:N` accept the top `N` tiers of a mod
+group (`N` defaults to 1, i.e. "only the single best roll"). Widening `N`
+is often the single biggest lever on cost -- see the scan output below.
+
+Scan a catalog of candidate crafts for profit:
+
+```
+poe1craft scan --recipes data/recipes.json --prices data/sample_prices.json
+```
+
+```
+recipe                                                             cost    steps     sell    profit     roi
+-----------------------------------------------------------------------------------------------------------
+Turquoise Amulet: Spell Damage (T1-T2) + Cast Speed (T1-T2)       69.31  3449.05    90.00    +20.69 +29.9%
+Agate Amulet: Life (T1-T4) + Cast Speed (T1-T2)                   35.83  1775.34    48.00    +12.17 +34.0%
+Astral Plate: Life (T1-T5) + Fire Res (T1-T4) + Cold Res (T1-T4)    58.75   116.82    70.00    +11.25 +19.2%
+Spiked Gloves: Attack Speed (T1-T2) + Life (T1-T4)                 7.25     5.87    18.00    +10.75 +148.3%
+Vermillion Ring: Life (T1-T3) + Fire Res (T1-T3)                  14.24   700.94     6.00     -8.24 -57.9%
+Two-Toned Boots: Life (T1-T4) + Move Speed (T1-T3) + Chaos Res (T1-T3)   316.01   843.45    45.00   -271.01 -85.8%
+Vermillion Ring: T1-only Life + T1-only Fire Res + T1-only Cold Res (over-ambitious) 45749.35 48163.27    10.00 -45739.35 -100.0%
+```
+
+Run the test suite:
+
+```
+pip install -e ".[dev]"
+pytest
+```
+
+## The model, precisely
+
+### States and actions
+
+A state is `(matched, blocked, rarity, n_prefix, n_suffix)`:
+
+- `matched`: which target mods are currently on the item.
+- `blocked`: which targets can *never* be hit without a full reroll,
+  because a different mod from the same (mutually-exclusive) mod group is
+  already occupying that slot.
+- `rarity`, `n_prefix`, `n_suffix`: the item's current rarity and how many
+  prefix/suffix slots are filled (matched + blocked + unrelated "junk"
+  mods).
+
+Actions are Transmutation, Alteration, Augmentation, Regal, Exalted,
+Chaos, Alchemy, and one action per Essence that forces a mod matching one
+of the targets. Each action's transition probabilities are computed from
+the real spawn-weight pool for the specific base item and item level (see
+`affix_pool.py` -- it reproduces the game's actual "walk `spawn_weights` in
+order, first tag match wins" rule, plus the `generation_weights`
+percentage-multiplier rule used for e.g. attack/caster hybrid mods).
+
+### Solving it
+
+`markov.py` implements two solvers for this class of MDP (a
+"stochastic shortest path" problem -- non-negative costs, an absorbing set
+you're trying to reach cheaply):
+
+- **`value_iteration`**: the textbook synchronous fixed-point sweep,
+  `V(s) = min_a [cost(s,a) + sum_s' P(s'|s,a) V(s')]`. Simple and always
+  correct, but its convergence rate degrades badly when the optimal policy
+  involves any low-probability event (e.g. a single tier-1 mod out of a
+  hundred-plus pool) -- it can need hundreds of thousands of iterations.
+- **`policy_iteration`**: alternates an *exact* linear solve of the current
+  policy's expected cost (`evaluate_policy`, via the standard absorbing
+  Markov chain identity `(I - Q) x = c`) with a greedy one-step
+  improvement, until the policy stops changing. This is what `solve()`
+  actually uses -- it converges in a handful of iterations regardless of
+  how rare the target combo is, because each step solves exactly rather
+  than slowly relaxing toward the answer.
+
+`solve()` seeds policy iteration with a policy that's provably *proper*
+(reaches the goal with probability 1 from every state): always fully
+reroll (Alchemy from a normal item, Chaos from a rare, and critically
+**Regal** -- not Alteration -- from a magic item, since Alteration re-rolls
+a magic item but never promotes it to rare, so a policy built around it
+would trap every magic state in a rarity-locked cycle that never reaches
+absorption).
+
+### What's exact vs. approximate
+
+Exact, straight from RePoE:
+
+- Which mods can spawn on a given base item at a given item level.
+- Their relative spawn weights (including the hybrid-mod
+  `generation_weights` multiplier, using the item's *static* tags).
+- Mod group mutual exclusivity, essence forced mods, prefix/suffix
+  classification.
+
+One documented approximation, isolated to `strategies.py`'s multi-draw
+combinatorics: when a multi-mod roll (e.g. 3 prefix draws from a Chaos
+Orb) draws a "junk" (non-target) mod, later draws in that same roll treat
+the junk pool as undepleted, rather than exactly removing that one
+mod's weight. This is because real PoE pools have many small-weight junk
+mods, not one big one, so removing any single one barely moves the total
+-- `simulate.py`'s Monte Carlo cross-check (which *does* sample exactly,
+without replacement, over the real pool) confirms this tracks within
+noise for realistic pools (see `tests/test_simulate.py`), and diverges
+only in adversarial synthetic cases with one dominant junk mod that don't
+occur in the real data.
+
+One more approximation, isolated to `constants.py`: *how many* affixes a
+freshly rolled magic/rare item gets is engine-internal RNG that isn't in
+the public data dump. The values there are commonly-cited community
+approximations, not verified GGG source -- swap them out if you have
+better data. Everything that *is* certain (2-affix magic items are always
+exactly 1 prefix + 1 suffix, rares cap at 3/3) is treated as fact, not a
+tunable.
+
+### Known limitations
+
+- Orb of Annulment and Orb of Scouring aren't modeled as actions (they're
+  situational refinements on the core loop, not usually cost-optimal on
+  their own).
+- Multimod / veiled chaos / Harvest reforge / influence-exclusive fossils
+  aren't modeled. The action set covers the classic currency-only crafting
+  loop, which is already enough to show large, real cost differences
+  between strategies and targets.
+- Dynamic hybrid-mod tags (`adds_tags`, e.g. "has_caster_mod") are only
+  applied via each mod's *static* base-item tags in the analytical engine,
+  not tracked live as mods get added mid-roll. `simulate.py`'s Monte Carlo
+  path *does* track this correctly, since it actually samples mods one at
+  a time.
+
+## Data sources
+
+- **Affix pool, essences, fossils**: [RePoE](https://github.com/brather1ng/RePoE)
+  (`data/repoe/*.json`, fetched via `scripts/fetch_repoe_data.py`). This
+  sandbox's network policy only allows `raw.githubusercontent.com`, which
+  is where the snapshot came from; re-run the script whenever you want a
+  fresher one.
+- **Prices**: `data/sample_prices.json` is **hand-authored illustrative
+  data**, not a live poe.ninja snapshot -- this sandbox's network policy
+  blocks `poe.ninja` outright. Run `scripts/fetch_poe_ninja_prices.py
+  <league>` from an environment with normal internet access to get real
+  currency/essence/fossil prices; `pricing.PriceBook.is_sample_data()`
+  tells you which kind of data you're looking at, and both the `craft` and
+  `scan` CLI commands print a warning when they're using the sample.
+- **Finished-item sell prices** (`data/recipes.json`'s
+  `sell_price_chaos`): a market judgment call, the same way it is for a
+  human crafter checking trade-site comps. poe.ninja doesn't price the
+  combinatorial space of rare items, only bulk currency/base/unique
+  prices, so there's no way to automate this part -- it's made explicit
+  and inspectable here rather than hidden.
+
+## Layout
+
+```
+src/poe1crafter/
+  data_loader.py   RePoE JSON -> typed ModDef/BaseItemDef indexes
+  affix_pool.py    real weighted prefix/suffix pool per base item + ilvl
+  rarity.py        samples a fresh magic/rare roll (used by Monte Carlo)
+  constants.py     game constants not in the data dump (documented approximations)
+  markov.py        generic finite MDP: value iteration + policy iteration
+  strategies.py    builds the crafting MDP for a (base item, targets) problem
+  simulate.py      Monte Carlo cross-check against the analytical model
+  pricing.py       currency/item price lookup (poe.ninja fetch + local snapshot)
+  scan.py          ranks a recipe catalog by expected profit
+  cli.py           `poe1craft craft` / `poe1craft scan`
+data/
+  repoe/           RePoE game-data snapshot
+  sample_prices.json   illustrative price snapshot (NOT live data)
+  recipes.json     example crafting recipes for the scanner
+scripts/
+  fetch_repoe_data.py       re-download the RePoE snapshot
+  fetch_poe_ninja_prices.py fetch a live poe.ninja price snapshot
+tests/             pytest suite (data parsing, solver correctness, Monte Carlo agreement)
+```

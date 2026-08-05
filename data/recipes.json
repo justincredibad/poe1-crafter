@@ -1,0 +1,95 @@
+{
+  "_meta": {
+    "description": "Example crafting recipes for the profit scanner. `sell_price_chaos` is a market judgment call (what a finished item with this mod combo realistically sells for) the same way it would be for a human crafter checking trade-site comps -- poe.ninja doesn't price the combinatorial space of rare items, only bulk currency/base/unique prices. These numbers are illustrative placeholders; replace them with your own market read before trusting the ranking. Accepting a range of tiers (n_tiers > 1) reflects how crafters actually target combos in practice -- 'good roll', not 'literally the single best possible roll' -- and dramatically changes expected cost, which is exactly the kind of tradeoff this tool is meant to surface.",
+    "item_level": "targets are resolved against each recipe's own item_level using the real RePoE affix pool, so 'top tier' always means the best mod(s) actually obtainable at that level"
+  },
+  "recipes": [
+    {
+      "name": "Two-Toned Boots: Life (T1-T4) + Move Speed (T1-T3) + Chaos Res (T1-T3)",
+      "base_item_name": "Two-Toned Boots",
+      "item_level": 86,
+      "targets": [
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 Life"},
+        {"side": "prefix", "group": "MovementVelocity", "n_tiers": 3, "label": "T1-T3 Move Speed"},
+        {"side": "suffix", "group": "ChaosResistance", "n_tiers": 3, "label": "T1-T3 Chaos Res"}
+      ],
+      "sell_price_chaos": 45.0,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Classic 'triple T1-ish' boots base, popular across most builds that want chaos res."
+    },
+    {
+      "name": "Agate Amulet: Life (T1-T4) + Cast Speed (T1-T2)",
+      "base_item_name": "Agate Amulet",
+      "item_level": 85,
+      "targets": [
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 Life"},
+        {"side": "suffix", "group": "IncreasedCastSpeed", "n_tiers": 2, "label": "T1-T2 Cast Speed"}
+      ],
+      "sell_price_chaos": 48.0,
+      "base_item_cost_chaos": 0.2,
+      "notes": "Generic caster amulet base."
+    },
+    {
+      "name": "Turquoise Amulet: Spell Damage (T1-T2) + Cast Speed (T1-T2)",
+      "base_item_name": "Turquoise Amulet",
+      "item_level": 84,
+      "targets": [
+        {"side": "prefix", "group": "SpellDamage", "n_tiers": 2, "label": "T1-T2 Spell Damage"},
+        {"side": "suffix", "group": "IncreasedCastSpeed", "n_tiers": 2, "label": "T1-T2 Cast Speed"}
+      ],
+      "sell_price_chaos": 90.0,
+      "base_item_cost_chaos": 0.2,
+      "notes": "Higher-value chase combo for spellcasters; both target mods are relatively low weight, so this is expensive to hit even widened to 2 tiers."
+    },
+    {
+      "name": "Vermillion Ring: Life (T1-T3) + Fire Res (T1-T3)",
+      "base_item_name": "Vermillion Ring",
+      "item_level": 84,
+      "targets": [
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 3, "label": "T1-T3 Life"},
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 3, "label": "T1-T3 Fire Res"}
+      ],
+      "sell_price_chaos": 6.0,
+      "base_item_cost_chaos": 0.1,
+      "notes": "Cheap, extremely common item -- included to show the scanner correctly flag low-value combos as unprofitable even when not very demanding."
+    },
+    {
+      "name": "Astral Plate: Life (T1-T5) + Fire Res (T1-T4) + Cold Res (T1-T4)",
+      "base_item_name": "Astral Plate",
+      "item_level": 86,
+      "targets": [
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 5, "label": "T1-T5 Life"},
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 4, "label": "T1-T4 Fire Res"},
+        {"side": "suffix", "group": "ColdResistance", "n_tiers": 4, "label": "T1-T4 Cold Res"}
+      ],
+      "sell_price_chaos": 70.0,
+      "base_item_cost_chaos": 1.0,
+      "notes": "Tanky armour base, two suffix targets at once -- demonstrates multi-target suffix crafting."
+    },
+    {
+      "name": "Spiked Gloves: Attack Speed (T1-T2) + Life (T1-T4)",
+      "base_item_name": "Spiked Gloves",
+      "item_level": 82,
+      "targets": [
+        {"side": "suffix", "group": "IncreasedAttackSpeed", "n_tiers": 2, "label": "T1-T2 Attack Speed"},
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 Life"}
+      ],
+      "sell_price_chaos": 18.0,
+      "base_item_cost_chaos": 0.2,
+      "notes": "Attack-speed glove base for melee/attack builds."
+    },
+    {
+      "name": "Vermillion Ring: T1-only Life + T1-only Fire Res + T1-only Cold Res (over-ambitious)",
+      "base_item_name": "Vermillion Ring",
+      "item_level": 86,
+      "targets": [
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 1, "label": "T1 Life"},
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 1, "label": "T1 Fire Res"},
+        {"side": "suffix", "group": "ColdResistance", "n_tiers": 1, "label": "T1 Cold Res"}
+      ],
+      "sell_price_chaos": 10.0,
+      "base_item_cost_chaos": 0.1,
+      "notes": "Deliberately marginal: three T1-only (narrowest possible) targets on a low-value base -- expected to be a large loss, included to show the scanner catches that and to contrast against the widened-tier ring recipe above."
+    }
+  ]
+}
