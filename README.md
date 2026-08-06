@@ -79,14 +79,17 @@ poe1craft scan --recipes data/recipes.json --prices data/sample_prices.json
 ```
 recipe                                                             cost    steps     sell    profit     roi
 -----------------------------------------------------------------------------------------------------------
-Turquoise Amulet: Spell Damage (T1-T2) + Cast Speed (T1-T2)       69.31  3449.05    90.00    +20.69 +29.9%
-Agate Amulet: Life (T1-T4) + Cast Speed (T1-T2)                   35.83  1775.34    48.00    +12.17 +34.0%
-Astral Plate: Life (T1-T5) + Fire Res (T1-T4) + Cold Res (T1-T4)    58.75   116.82    70.00    +11.25 +19.2%
-Spiked Gloves: Attack Speed (T1-T2) + Life (T1-T4)                 7.25     5.87    18.00    +10.75 +148.3%
-Vermillion Ring: Life (T1-T3) + Fire Res (T1-T3)                  14.24   700.94     6.00     -8.24 -57.9%
-Two-Toned Boots: Life (T1-T4) + Move Speed (T1-T3) + Chaos Res (T1-T3)   316.01   843.45    45.00   -271.01 -85.8%
-Vermillion Ring: T1-only Life + T1-only Fire Res + T1-only Cold Res (over-ambitious) 45749.35 48163.27    10.00 -45739.35 -100.0%
+Lapis Amulet: Strength (T4) + IncreasedEnergyShield (T8)           4.39   188.47    54.20    +49.81 +1133.4%
+Eelskin Boots: LightningResistance (T1) + MovementVelocity (T1) + Dexterity (T2)    84.61   180.64    70.20    -14.41 -17.0%
+Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)      186.85   223.00    75.80   -111.05 -59.4%
+...
 ```
+
+(this recipe catalog is generated from real endgame characters' gear, see
+[Generating recipes from real characters](#generating-recipes-from-real-characters)
+below -- with live prices instead of the sample snapshot, several of these
+flip sign, e.g. the Heavy Belt below goes from -94% to +40% ROI. Currency
+prices matter as much as the crafting-cost math.)
 
 Run the test suite:
 
@@ -237,12 +240,53 @@ tunable.
   it's tied to whatever league you last fetched (e.g. `data/prices_live.json`
   in this repo is a Standard/current-league Allflame snapshot; nothing
   re-fetches it automatically).
+- **Recipe targets** (`data/recipes.json`'s base item + target mods):
+  generated from real endgame characters via `scripts/fetch_build_recipes.py
+  <league>` (see below), then hand-curated for slot/class diversity.
 - **Finished-item sell prices** (`data/recipes.json`'s
-  `sell_price_chaos`): a market judgment call, the same way it is for a
-  human crafter checking trade-site comps. poe.ninja doesn't price the
-  combinatorial space of rare items, only bulk currency/base/unique
-  prices, so there's no way to automate this part -- it's made explicit
-  and inspectable here rather than hidden.
+  `sell_price_chaos`): still a market judgment call, the same way it is
+  for a human crafter checking trade-site comps -- poe.ninja doesn't
+  price the combinatorial space of rare items, only bulk
+  currency/base/unique prices, so there's no way to automate this part.
+  `fetch_build_recipes.py` fills in an order-of-magnitude estimate (by
+  slot + how good the matched mods are) so generated recipes are usable
+  out of the box, but it's explicitly labeled as an estimate in each
+  recipe's `notes` and should be replaced with a real comp before trusting
+  the ranking.
+
+### Generating recipes from real characters
+
+```
+python scripts/fetch_build_recipes.py Allflame
+```
+
+Picks one public, level-100 character per distinct ascendancy off the
+**official Path of Exile ladder API** (`pathofexile.com/api/ladders`), pulls
+their equipped Rare items via the classic public `character-window/get-items`
+endpoint, and maps each item's rendered mod text (e.g. `"+97 to maximum
+Life"`) back to a real RePoE mod group and tier by finding which mod in
+that base item's actual eligible pool has a matching stat id and a
+`[min, max]` range containing the rolled value (`build_import.py`).
+Writes candidate recipes to `data/recipes_from_builds.json` for review --
+it's a generator, not an auto-merge, since not every matched combo is a
+sensible crafting target and the sell-price estimates are rough. Copy the
+ones worth keeping into `data/recipes.json` by hand (that's how the
+current file was built).
+
+This deliberately does *not* scrape poe.ninja's own build browser
+(`poe.ninja/poe1/builds/...`): that's an internal, undocumented endpoint
+that poe.ninja explicitly asks third parties not to hit directly, and
+poe.ninja itself sources build data from the same official ladder API
+this script uses instead.
+
+A "fractured" mod on a real character's item is matched like any other --
+Fracturing Orb just locks an already-normal prefix/suffix roll in place,
+it doesn't change what mod it is. The point isn't to reproduce *how* a
+specific character crafted their item (which might involve influence-only
+mods, veiled crafts, or bench crafts this project doesn't model -- those
+get skipped, not misattributed), it's to use real players' mod choices as
+a signal for which combos are worth pricing out via this project's own
+normal-currency crafting model.
 
 ## Layout
 
@@ -257,6 +301,7 @@ src/poe1crafter/
   simulate.py      Monte Carlo cross-check against the analytical model
   pricing.py       currency/item price lookup (poe.ninja fetch + local snapshot)
   scan.py          ranks a recipe catalog by expected profit
+  build_import.py  maps real characters' equipped mods -> recipe targets
   cli.py           `poe1craft craft` / `poe1craft scan` / `poe1craft serve`
   webapp.py        Flask app powering the local GUI (poe1craft serve)
   webstatic/       single-page GUI frontend (vanilla HTML/CSS/JS, no build step)
@@ -264,9 +309,10 @@ data/
   repoe/           RePoE game-data snapshot
   sample_prices.json   illustrative price snapshot (NOT live data)
   prices_live.json     real poe.ninja snapshot (written by the fetch script; preferred by default when present)
-  recipes.json     example crafting recipes for the scanner
+  recipes.json     crafting recipes for the scanner, generated from real ladder characters' gear
 scripts/
   fetch_repoe_data.py       re-download the RePoE snapshot
   fetch_poe_ninja_prices.py fetch a live poe.ninja price snapshot
+  fetch_build_recipes.py    generate recipe.json candidates from real ladder characters' gear
 tests/             pytest suite (data parsing, solver correctness, Monte Carlo agreement)
 ```

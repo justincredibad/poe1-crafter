@@ -1,95 +1,110 @@
 {
   "_meta": {
-    "description": "Example crafting recipes for the profit scanner. `sell_price_chaos` is a market judgment call (what a finished item with this mod combo realistically sells for) the same way it would be for a human crafter checking trade-site comps -- poe.ninja doesn't price the combinatorial space of rare items, only bulk currency/base/unique prices. These numbers are illustrative placeholders; replace them with your own market read before trusting the ranking. Accepting a range of tiers (n_tiers > 1) reflects how crafters actually target combos in practice -- 'good roll', not 'literally the single best possible roll' -- and dramatically changes expected cost, which is exactly the kind of tradeoff this tool is meant to surface.",
-    "item_level": "targets are resolved against each recipe's own item_level using the real RePoE affix pool, so 'top tier' always means the best mod(s) actually obtainable at that level"
+    "description": "Recipe targets sourced from real endgame gear: one public, level-100 character per ascendancy off the official Allflame ladder (scripts/fetch_build_recipes.py, see also src/poe1crafter/build_import.py), picking their equipped Rare items and mapping each item's rendered mod text back to real RePoE mod groups. Each target's n_tiers is the character's actual rolled tier plus 2 tiers of slack (accepting a slightly wider, more affordable range than literally only their exact roll -- see build_import.recipe_candidate_to_dict). `sell_price_chaos` is still an order-of-magnitude ESTIMATE (by slot + roll quality), not a real trade comp -- poe.ninja doesn't price the combinatorial space of rare items, so this is as much a judgment call as it would be for a human crafter checking trade-site comps. Regenerate with: python scripts/fetch_build_recipes.py <league>, then curate the output into this file.",
+    "item_level": "targets are resolved against each recipe's own item_level using the real RePoE affix pool, so 'top tier' always means the best mod actually obtainable at that level"
   },
   "recipes": [
     {
-      "name": "Two-Toned Boots: Life (T1-T4) + Move Speed (T1-T3) + Chaos Res (T1-T3)",
-      "base_item_name": "Two-Toned Boots",
-      "item_level": 86,
+      "name": "Amethyst Ring: FireResistance (T3) + ChaosResistance (T4) + IncreasedEnergyShield (T10)",
+      "base_item_name": "Amethyst Ring",
+      "item_level": 83,
       "targets": [
-        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 Life"},
-        {"side": "prefix", "group": "MovementVelocity", "n_tiers": 3, "label": "T1-T3 Move Speed"},
-        {"side": "suffix", "group": "ChaosResistance", "n_tiers": 3, "label": "T1-T3 Chaos Res"}
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 5, "label": "T1-T5 FireResistance"},
+        {"side": "suffix", "group": "ChaosResistance", "n_tiers": 6, "label": "T1-T6 ChaosResistance"},
+        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 11, "label": "T1-T11 IncreasedEnergyShield"}
       ],
-      "sell_price_chaos": 45.0,
+      "sell_price_chaos": 46.3,
       "base_item_cost_chaos": 0.5,
-      "notes": "Classic 'triple T1-ish' boots base, popular across most builds that want chaos res."
+      "notes": "Mod combo inspired by \"Sorrow Twirl\", real Allflame ladder gear (ПОТЕЙТИК, level 100 Champion). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
     },
     {
-      "name": "Agate Amulet: Life (T1-T4) + Cast Speed (T1-T2)",
+      "name": "Heavy Belt: ChaosResistance (T1) + IncreasedLife (T2) + LightningResistance (T5)",
+      "base_item_name": "Heavy Belt",
+      "item_level": 85,
+      "targets": [
+        {"side": "suffix", "group": "ChaosResistance", "n_tiers": 3, "label": "T1-T3 ChaosResistance"},
+        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 IncreasedLife"},
+        {"side": "suffix", "group": "LightningResistance", "n_tiers": 7, "label": "T1-T7 LightningResistance"}
+      ],
+      "sell_price_chaos": 49.9,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Cataclysm Bond\", real Allflame ladder gear (BrainAllFlamed, level 100 Chieftain). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
+    },
+    {
+      "name": "Hydrascale Gauntlets: Dexterity (T1) + IncreasedAccuracy (T1) + FireResistance (T1)",
+      "base_item_name": "Hydrascale Gauntlets",
+      "item_level": 79,
+      "targets": [
+        {"side": "suffix", "group": "Dexterity", "n_tiers": 3, "label": "T1-T3 Dexterity"},
+        {"side": "suffix", "group": "IncreasedAccuracy", "n_tiers": 3, "label": "T1-T3 IncreasedAccuracy"},
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 3, "label": "T1-T3 FireResistance"}
+      ],
+      "sell_price_chaos": 57.6,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Golem Mitts\", real Allflame ladder gear (BrainAllFlamed, level 100 Chieftain). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
+    },
+    {
+      "name": "Eelskin Boots: LightningResistance (T1) + MovementVelocity (T1) + Dexterity (T2)",
+      "base_item_name": "Eelskin Boots",
+      "item_level": 86,
+      "targets": [
+        {"side": "suffix", "group": "LightningResistance", "n_tiers": 3, "label": "T1-T3 LightningResistance"},
+        {"side": "prefix", "group": "MovementVelocity", "n_tiers": 3, "label": "T1-T3 MovementVelocity"},
+        {"side": "suffix", "group": "Dexterity", "n_tiers": 4, "label": "T1-T4 Dexterity"}
+      ],
+      "sell_price_chaos": 70.2,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Fate Trail\", real Allflame ladder gear (rrrocas, level 100 Slayer). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
+    },
+    {
+      "name": "Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)",
       "base_item_name": "Agate Amulet",
       "item_level": 85,
       "targets": [
-        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 Life"},
-        {"side": "suffix", "group": "IncreasedCastSpeed", "n_tiers": 2, "label": "T1-T2 Cast Speed"}
+        {"side": "prefix", "group": "SpellDamage", "n_tiers": 3, "label": "T1-T3 SpellDamage"},
+        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 4, "label": "T1-T4 IncreasedEnergyShield"}
       ],
-      "sell_price_chaos": 48.0,
-      "base_item_cost_chaos": 0.2,
-      "notes": "Generic caster amulet base."
+      "sell_price_chaos": 75.8,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Foe Choker\", real Allflame ladder gear (CreatinyAfterlightBad, level 100 Inquisitor). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
     },
     {
-      "name": "Turquoise Amulet: Spell Damage (T1-T2) + Cast Speed (T1-T2)",
-      "base_item_name": "Turquoise Amulet",
+      "name": "Feathered Arrow Quiver: IncreasedAccuracy (T1) + ColdResistance (T2) + ChaosResistance (T2)",
+      "base_item_name": "Feathered Arrow Quiver",
+      "item_level": 85,
+      "targets": [
+        {"side": "suffix", "group": "IncreasedAccuracy", "n_tiers": 3, "label": "T1-T3 IncreasedAccuracy"},
+        {"side": "suffix", "group": "ColdResistance", "n_tiers": 4, "label": "T1-T4 ColdResistance"},
+        {"side": "suffix", "group": "ChaosResistance", "n_tiers": 4, "label": "T1-T4 ChaosResistance"}
+      ],
+      "sell_price_chaos": 80.8,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Hate Brand\", real Allflame ladder gear (RaiderFixEuServers, level 100 Pathfinder). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
+    },
+    {
+      "name": "Lapis Amulet: Strength (T4) + IncreasedEnergyShield (T8)",
+      "base_item_name": "Lapis Amulet",
       "item_level": 84,
       "targets": [
-        {"side": "prefix", "group": "SpellDamage", "n_tiers": 2, "label": "T1-T2 Spell Damage"},
-        {"side": "suffix", "group": "IncreasedCastSpeed", "n_tiers": 2, "label": "T1-T2 Cast Speed"}
+        {"side": "suffix", "group": "Strength", "n_tiers": 6, "label": "T1-T6 Strength"},
+        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 10, "label": "T1-T10 IncreasedEnergyShield"}
       ],
-      "sell_price_chaos": 90.0,
-      "base_item_cost_chaos": 0.2,
-      "notes": "Higher-value chase combo for spellcasters; both target mods are relatively low weight, so this is expensive to hit even widened to 2 tiers."
+      "sell_price_chaos": 54.2,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Rift Idol\", real Allflame ladder gear (RaiderFixEuServers, level 100 Pathfinder). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
     },
     {
-      "name": "Vermillion Ring: Life (T1-T3) + Fire Res (T1-T3)",
+      "name": "Vermillion Ring: Strength (T1) + Intelligence (T2) + FireResistance (T4)",
       "base_item_name": "Vermillion Ring",
-      "item_level": 84,
+      "item_level": 85,
       "targets": [
-        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 3, "label": "T1-T3 Life"},
-        {"side": "suffix", "group": "FireResistance", "n_tiers": 3, "label": "T1-T3 Fire Res"}
+        {"side": "suffix", "group": "Strength", "n_tiers": 3, "label": "T1-T3 Strength"},
+        {"side": "suffix", "group": "Intelligence", "n_tiers": 4, "label": "T1-T4 Intelligence"},
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 6, "label": "T1-T6 FireResistance"}
       ],
-      "sell_price_chaos": 6.0,
-      "base_item_cost_chaos": 0.1,
-      "notes": "Cheap, extremely common item -- included to show the scanner correctly flag low-value combos as unprofitable even when not very demanding."
-    },
-    {
-      "name": "Astral Plate: Life (T1-T5) + Fire Res (T1-T4) + Cold Res (T1-T4)",
-      "base_item_name": "Astral Plate",
-      "item_level": 86,
-      "targets": [
-        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 5, "label": "T1-T5 Life"},
-        {"side": "suffix", "group": "FireResistance", "n_tiers": 4, "label": "T1-T4 Fire Res"},
-        {"side": "suffix", "group": "ColdResistance", "n_tiers": 4, "label": "T1-T4 Cold Res"}
-      ],
-      "sell_price_chaos": 70.0,
-      "base_item_cost_chaos": 1.0,
-      "notes": "Tanky armour base, two suffix targets at once -- demonstrates multi-target suffix crafting."
-    },
-    {
-      "name": "Spiked Gloves: Attack Speed (T1-T2) + Life (T1-T4)",
-      "base_item_name": "Spiked Gloves",
-      "item_level": 82,
-      "targets": [
-        {"side": "suffix", "group": "IncreasedAttackSpeed", "n_tiers": 2, "label": "T1-T2 Attack Speed"},
-        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 Life"}
-      ],
-      "sell_price_chaos": 18.0,
-      "base_item_cost_chaos": 0.2,
-      "notes": "Attack-speed glove base for melee/attack builds."
-    },
-    {
-      "name": "Vermillion Ring: T1-only Life + T1-only Fire Res + T1-only Cold Res (over-ambitious)",
-      "base_item_name": "Vermillion Ring",
-      "item_level": 86,
-      "targets": [
-        {"side": "prefix", "group": "IncreasedLife", "n_tiers": 1, "label": "T1 Life"},
-        {"side": "suffix", "group": "FireResistance", "n_tiers": 1, "label": "T1 Fire Res"},
-        {"side": "suffix", "group": "ColdResistance", "n_tiers": 1, "label": "T1 Cold Res"}
-      ],
-      "sell_price_chaos": 10.0,
-      "base_item_cost_chaos": 0.1,
-      "notes": "Deliberately marginal: three T1-only (narrowest possible) targets on a low-value base -- expected to be a large loss, included to show the scanner catches that and to contrast against the widened-tier ring recipe above."
+      "sell_price_chaos": 64.2,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Brimstone Knuckle\", real Allflame ladder gear (KatCat, level 100 Reliquarian). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting."
     }
   ]
 }
