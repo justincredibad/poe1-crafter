@@ -79,17 +79,20 @@ poe1craft scan --recipes data/recipes.json --prices data/sample_prices.json
 ```
 recipe                                                             cost    steps     sell    profit     roi
 -----------------------------------------------------------------------------------------------------------
-Lapis Amulet: Strength (T4) + IncreasedEnergyShield (T8)           4.39   188.47    54.20    +49.81 +1133.4%
 Eelskin Boots: LightningResistance (T1) + MovementVelocity (T1) + Dexterity (T2)    84.61   180.64    70.20    -14.41 -17.0%
 Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)      186.85   223.00    75.80   -111.05 -59.4%
+Iron Ring: Intelligence (T1) + FireResistance (T1) + IncreasedEnergyShield (T2) + ChaosResistance (T3) 83337.39 82028.90 79.50 -83257.89 -99.9%
 ...
 ```
 
 (this recipe catalog is generated from real endgame characters' gear, see
 [Generating recipes from real characters](#generating-recipes-from-real-characters)
 below -- with live prices instead of the sample snapshot, several of these
-flip sign, e.g. the Heavy Belt below goes from -94% to +40% ROI. Currency
-prices matter as much as the crafting-cost math.)
+flip sign, e.g. the Heavy Belt goes from -94% to +40% ROI. The 4-target
+rings like Iron Ring above are a good illustration of why: stacking a 4th
+required mod compounds the odds against you fast, which is exactly the
+kind of thing this tool is meant to surface rather than hide by only
+showing 3 of an item's real mods.)
 
 Run the test suite:
 

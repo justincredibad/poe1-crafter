@@ -76,7 +76,40 @@ def _fake_item(base_type: str, ilvl: int, mods: list[tuple[str, bool]], rarity: 
 def test_build_recipe_candidate_requires_min_targets():
     data = data_loader.load()
     item = _fake_item("Agate Amulet", 85, [("+85 to maximum Life", False)])
-    assert build_recipe_candidate(data, item, "test", min_targets=2) is None
+    assert build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2) is None
+
+
+def test_build_recipe_candidate_keeps_all_six_matched_mods():
+    # Regression: an earlier version capped max_targets at 3 by default,
+    # silently discarding real matches beyond the first 3 (found via a
+    # real "Iron Ring" with 4 matched mods truncated to 3). A rare can
+    # have up to 3 prefixes + 3 suffixes -- all 6 should survive when all
+    # 6 are matchable.
+    data = data_loader.load()
+    item = _fake_item("Astral Plate", 90, [
+        ("+120 to maximum Life", False),
+        ("+48% to Fire Resistance", False),
+        ("+48% to Cold Resistance", False),
+        ("+48% to Lightning Resistance", False),
+        ("+30% to Chaos Resistance", False),
+        ("+40 to Strength", False),
+    ])
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
+    assert cand is not None
+    assert len(cand.matches) == 6
+
+
+def test_build_recipe_candidate_notes_mention_implicits_not_league_hardcoded():
+    data = data_loader.load()
+    item = _fake_item("Agate Amulet", 85, [
+        ("+85 to maximum Life", False), ("+35% to Chaos Resistance", False),
+    ])
+    item["implicitMods"] = [{"description": "16% increased Mana Regeneration Rate"}]
+    cand = build_recipe_candidate(data, item, "test", "SomeOtherLeague", min_targets=2)
+    assert cand is not None
+    assert "SomeOtherLeague" in cand.notes
+    assert "Allflame" not in cand.notes
+    assert "16% increased Mana Regeneration Rate" in cand.notes
 
 
 def test_build_recipe_candidate_skips_crafted_mods():
@@ -86,7 +119,7 @@ def test_build_recipe_candidate_skips_crafted_mods():
         ("+20% to Fire Resistance", True),  # crafted -- shouldn't count
         ("+35% to Chaos Resistance", False),
     ])
-    cand = build_recipe_candidate(data, item, "test", min_targets=2)
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
     assert cand is not None
     groups = {m.group for m in cand.matches}
     assert "FireResistance" not in groups
@@ -98,7 +131,7 @@ def test_build_recipe_candidate_ignores_non_rare():
     item = _fake_item("Agate Amulet", 85, [
         ("+85 to maximum Life", False), ("+35% to Chaos Resistance", False),
     ], rarity="Magic")
-    assert build_recipe_candidate(data, item, "test") is None
+    assert build_recipe_candidate(data, item, "test", "TestLeague") is None
 
 
 def test_build_recipe_candidate_unknown_base_returns_none():
@@ -106,7 +139,7 @@ def test_build_recipe_candidate_unknown_base_returns_none():
     item = _fake_item("Not A Real Base XYZ", 85, [
         ("+85 to maximum Life", False), ("+35% to Chaos Resistance", False),
     ])
-    assert build_recipe_candidate(data, item, "test") is None
+    assert build_recipe_candidate(data, item, "test", "TestLeague") is None
 
 
 def test_recipe_candidate_to_dict_widens_tiers_and_solves():
@@ -118,7 +151,7 @@ def test_recipe_candidate_to_dict_widens_tiers_and_solves():
     item = _fake_item("Agate Amulet", 85, [
         ("+85 to maximum Life", False), ("+35% to Chaos Resistance", False),
     ])
-    cand = build_recipe_candidate(data, item, "test", min_targets=2)
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
     assert cand is not None
     d = recipe_candidate_to_dict(cand, tier_slack=2)
     assert all(t["n_tiers"] >= 1 for t in d["targets"])

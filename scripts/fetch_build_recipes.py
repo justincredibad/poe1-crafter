@@ -85,7 +85,7 @@ def main() -> int:
         source_label = f"{char_name}, level {e['character']['level']} {cls}"
         per_char = []
         for item in items:
-            cand = build_recipe_candidate(data, item, source_label)
+            cand = build_recipe_candidate(data, item, source_label, args.league)
             if cand:
                 per_char.append(cand)
         per_char.sort(key=lambda c: -len(c.matches))

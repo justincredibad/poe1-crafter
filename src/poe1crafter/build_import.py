@@ -218,13 +218,30 @@ class RecipeCandidate:
     notes: str
 
 
+def _implicit_summary(item: dict) -> str:
+    descs = [m["description"] for m in item.get("implicitMods", []) if m.get("description")]
+    return "; ".join(descs)
+
+
 def build_recipe_candidate(
-    data: RePoEData, item: dict, source_label: str,
-    min_targets: int = 2, max_targets: int = 3,
+    data: RePoEData, item: dict, source_label: str, league: str,
+    min_targets: int = 2, max_targets: int = 6,
 ) -> RecipeCandidate | None:
     """One equipped Rare item -> a recipe candidate, or None if its base
     isn't in the RePoE snapshot or fewer than `min_targets` of its
-    explicit mods could be matched to a real mod group."""
+    explicit mods could be matched to a real mod group.
+
+    `max_targets` defaults to 6 -- the real mechanical cap (3 prefixes + 3
+    suffixes on a rare) -- so every successfully matched mod becomes a
+    target by default; it's a parameter only so callers can deliberately
+    ask for a shorter/simpler recipe.
+
+    The item's implicit mod(s), if any, are surfaced in the notes for
+    context but never turned into targets: an implicit is either fixed by
+    the base type (nothing to craft -- picking that base gets it for
+    free) or comes from corruption/influence (Eldritch implicits via
+    Awakener's Orb), an entirely different mechanic from the prefix/suffix
+    currency crafting this project models."""
     if item.get("rarity") != "Rare":
         return None
     base_name = item.get("baseType")
@@ -251,6 +268,11 @@ def build_recipe_candidate(
     label_bits = " + ".join(f"{m.group} (T{m.tier_rank})" for m in chosen)
     display_name = item.get("name") or base_name
 
+    implicit_note = ""
+    implicits = _implicit_summary(item)
+    if implicits:
+        implicit_note = f" Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): {implicits}."
+
     return RecipeCandidate(
         name=f"{base_name}: {label_bits}",
         base_item_name=base_name,
@@ -258,9 +280,10 @@ def build_recipe_candidate(
         matches=tuple(chosen),
         sell_price_chaos=_estimate_sell_price(base.item_class, chosen),
         notes=(
-            f"Mod combo inspired by \"{display_name}\", real Allflame ladder gear "
+            f"Mod combo inspired by \"{display_name}\", real {league} ladder gear "
             f"({source_label}). sell_price_chaos is an ESTIMATE (order-of-magnitude "
             f"by slot + roll quality), not a real trade comp -- review before trusting."
+            f"{implicit_note}"
         ),
     )
 
