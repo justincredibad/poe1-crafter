@@ -79,20 +79,23 @@ poe1craft scan --recipes data/recipes.json --prices data/sample_prices.json
 ```
 recipe                                                             cost    steps     sell    profit     roi
 -----------------------------------------------------------------------------------------------------------
-Eelskin Boots: LightningResistance (T1) + MovementVelocity (T1) + Dexterity (T2)    84.61   180.64    70.20    -14.41 -17.0%
-Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)      186.85   223.00    75.80   -111.05 -59.4%
-Iron Ring: Intelligence (T1) + FireResistance (T1) + IncreasedEnergyShield (T2) + ChaosResistance (T3) 83337.39 82028.90 79.50 -83257.89 -99.9%
+Conjurer Boots: Intelligence (T1) + ColdResistance (T1)           14.66    22.50    20.00     +5.34 +36.4%
+Lapis Amulet: Strength (T4) + IncreasedEnergyShield (T8)           4.39   188.47     1.50     -2.89 -65.9%
+Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)      186.85   223.00     1.00   -185.85 -99.5%
+Two-Stone Ring: Intelligence (T1) + IncreasedAccuracy (T1) + IncreasedEnergyShield (T2) + LightningResistance (T3) 20905.90 20172.25   203.40 -20702.50 -99.0%
 ...
 ```
 
-(this recipe catalog is generated from real endgame characters' gear, see
+(this recipe catalog is generated from real endgame characters' gear with
+*real trade-listing sell prices*, see
 [Generating recipes from real characters](#generating-recipes-from-real-characters)
-below -- with live prices instead of the sample snapshot, several of these
-flip sign, e.g. the Heavy Belt goes from -94% to +40% ROI. The 4-target
-rings like Iron Ring above are a good illustration of why: stacking a 4th
-required mod compounds the odds against you fast, which is exactly the
-kind of thing this tool is meant to surface rather than hide by only
-showing 3 of an item's real mods.)
+below. Only 1 of these 8 recipes is actually profitable -- with real
+prices, most "inspired by a real character's item" combos turn out
+*cheaper to just buy on trade* than to self-craft, which the sell-price
+heuristic this catalog used before didn't reveal. The Two-Stone Ring
+is the other interesting case: it's a 4-target combo, and only 3 people
+are currently selling one -- stacking a 4th required mod compounds the
+odds against self-crafting it fast, and the real market agrees it's rare.)
 
 Run the test suite:
 
@@ -250,12 +253,20 @@ tunable.
   `sell_price_chaos`): still a market judgment call, the same way it is
   for a human crafter checking trade-site comps -- poe.ninja doesn't
   price the combinatorial space of rare items, only bulk
-  currency/base/unique prices, so there's no way to automate this part.
-  `fetch_build_recipes.py` fills in an order-of-magnitude estimate (by
-  slot + how good the matched mods are) so generated recipes are usable
-  out of the box, but it's explicitly labeled as an estimate in each
-  recipe's `notes` and should be replaced with a real comp before trusting
-  the ranking.
+  currency/base/unique prices. `fetch_build_recipes.py` *does* automate
+  this, though, by querying the **official pathofexile.com trade API**
+  (`trade_price.py`) for currently-listed items matching the same "at
+  least this good" target mods and using the median of the cheapest live
+  listings -- no login required for read-only search, the same as
+  browsing trade.pathofexile.com anonymously. It falls back to an
+  order-of-magnitude heuristic (by slot + roll quality) only when nothing
+  is currently listed for that exact combo; each recipe's `notes` say
+  which source was used and link the live search when real data was
+  found, so it's always inspectable rather than trusted blindly.
+
+  **Never give this project (or anyone) your Path of Exile account
+  credentials.** They are not needed -- trade search/fetch and the ladder
+  API are both fully public and unauthenticated.
 
 ### Generating recipes from real characters
 
@@ -270,11 +281,14 @@ endpoint, and maps each item's rendered mod text (e.g. `"+97 to maximum
 Life"`) back to a real RePoE mod group and tier by finding which mod in
 that base item's actual eligible pool has a matching stat id and a
 `[min, max]` range containing the rolled value (`build_import.py`).
-Writes candidate recipes to `data/recipes_from_builds.json` for review --
-it's a generator, not an auto-merge, since not every matched combo is a
-sensible crafting target and the sell-price estimates are rough. Copy the
-ones worth keeping into `data/recipes.json` by hand (that's how the
-current file was built).
+For each candidate, it then searches the official trade API for real
+listings matching those same targets and uses that as the sell price
+when comps exist (`--no-trade-price` skips this and goes heuristic-only,
+faster and no extra network calls). Writes everything to
+`data/recipes_from_builds.json` for review -- it's a generator, not an
+auto-merge, since not every matched combo is a sensible crafting target.
+Copy the ones worth keeping into `data/recipes.json` by hand (that's how
+the current file was built).
 
 This deliberately does *not* scrape poe.ninja's own build browser
 (`poe.ninja/poe1/builds/...`): that's an internal, undocumented endpoint
@@ -291,6 +305,18 @@ get skipped, not misattributed), it's to use real players' mod choices as
 a signal for which combos are worth pricing out via this project's own
 normal-currency crafting model.
 
+**Implicit mods are surfaced, never modeled as targets.** Endgame gloves,
+boots, helmets, and body armour very commonly carry two Eldritch
+implicits (Searing Exarch + Eater of Worlds, from corrupting with
+Awakener's Orb) -- in a real sample, every armour-slot item had both and
+none of the jewelry did. `build_import.py` detects this from the API's
+`searing`/`tangled` flags and labels it explicitly in each recipe's
+`notes` (e.g. *"Eldritch-corrupted with both a Searing Exarch and an
+Eater of Worlds implicit: ..."*) rather than a generic "has implicits".
+They're still never turned into crafting targets, though: an implicit is
+either fixed by the base type (nothing to craft) or won via a corruption
+gamble, not the prefix/suffix currency crafting this project's MDP models.
+
 ## Layout
 
 ```
@@ -305,6 +331,7 @@ src/poe1crafter/
   pricing.py       currency/item price lookup (poe.ninja fetch + local snapshot)
   scan.py          ranks a recipe catalog by expected profit
   build_import.py  maps real characters' equipped mods -> recipe targets
+  trade_price.py   real sell-price estimates via the official trade API
   cli.py           `poe1craft craft` / `poe1craft scan` / `poe1craft serve`
   webapp.py        Flask app powering the local GUI (poe1craft serve)
   webstatic/       single-page GUI frontend (vanilla HTML/CSS/JS, no build step)

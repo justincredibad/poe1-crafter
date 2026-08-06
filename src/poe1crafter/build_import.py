@@ -92,6 +92,14 @@ MOD_TEXT_TO_STAT_ID: dict[str, str] = {
     "+# to strength": "additional_strength",
     "+# to dexterity": "additional_dexterity",
     "+# to intelligence": "additional_intelligence",
+    "#% increased armour": "local_physical_damage_reduction_rating_+%",
+    "#% increased armour and evasion": "local_armour_and_evasion_+%",
+    "#% increased armour and energy shield": "local_armour_and_energy_shield_+%",
+    "#% increased evasion and energy shield": "local_evasion_and_energy_shield_+%",
+    "#% increased life regeneration rate": "life_regeneration_rate_+%",
+    "#% increased mana regeneration rate": "mana_regeneration_rate_+%",
+    "#% increased stun and block recovery": "base_stun_recovery_+%",
+    "#% increased rarity of items found": "base_item_found_rarity_+%",
 }
 
 
@@ -219,8 +227,26 @@ class RecipeCandidate:
 
 
 def _implicit_summary(item: dict) -> str:
+    """Describe the item's implicit mod(s), if any, calling out Eldritch
+    (Searing Exarch / Eater of Worlds) corruption specifically when the
+    API's `searing`/`tangled` flags say so -- endgame gloves/boots/
+    helmets/body armour very commonly carry both (see this project's
+    commit history: every armour-slot item in a real sample had them,
+    none of the jewelry did), and "why does this item have 2 implicits"
+    deserves a real answer, not just "implicit(s), unmodeled"."""
     descs = [m["description"] for m in item.get("implicitMods", []) if m.get("description")]
-    return "; ".join(descs)
+    if not descs:
+        return ""
+    searing, tangled = item.get("searing"), item.get("tangled")
+    if searing and tangled:
+        source = "Eldritch-corrupted with both a Searing Exarch and an Eater of Worlds implicit"
+    elif searing:
+        source = "Eldritch-corrupted with a Searing Exarch implicit"
+    elif tangled:
+        source = "Eldritch-corrupted with an Eater of Worlds implicit"
+    else:
+        source = "has base implicit(s)"
+    return f"{source}: " + "; ".join(descs)
 
 
 def build_recipe_candidate(
@@ -271,7 +297,13 @@ def build_recipe_candidate(
     implicit_note = ""
     implicits = _implicit_summary(item)
     if implicits:
-        implicit_note = f" Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): {implicits}."
+        implicit_note = (
+            f" Base also {implicits}. Not modeled as a crafting target -- "
+            "either fixed by the base type (nothing to craft) or, for Eldritch "
+            "implicits, from a corruption gamble via Awakener's Orb, a "
+            "completely different mechanic than the prefix/suffix currency "
+            "crafting this project models."
+        )
 
     return RecipeCandidate(
         name=f"{base_name}: {label_bits}",

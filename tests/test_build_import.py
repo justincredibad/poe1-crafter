@@ -112,6 +112,24 @@ def test_build_recipe_candidate_notes_mention_implicits_not_league_hardcoded():
     assert "16% increased Mana Regeneration Rate" in cand.notes
 
 
+def test_build_recipe_candidate_labels_eldritch_implicits():
+    data = data_loader.load()
+    item = _fake_item("Astral Plate", 85, [
+        ("+85 to maximum Life", False), ("+35% to Chaos Resistance", False),
+    ])
+    item["implicitMods"] = [
+        {"description": "23% chance to Avoid Elemental Ailments"},
+        {"description": "Drops Brittle Ground while moving, lasting 2 seconds"},
+    ]
+    item["searing"] = True
+    item["tangled"] = True
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
+    assert cand is not None
+    assert "Searing Exarch" in cand.notes
+    assert "Eater of Worlds" in cand.notes
+    assert "23% chance to Avoid Elemental Ailments" in cand.notes
+
+
 def test_build_recipe_candidate_skips_crafted_mods():
     data = data_loader.load()
     item = _fake_item("Agate Amulet", 85, [

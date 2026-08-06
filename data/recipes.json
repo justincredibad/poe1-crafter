@@ -1,22 +1,32 @@
 {
   "_meta": {
-    "description": "Recipe targets sourced from real endgame gear: one public, level-100 character per ascendancy off the official Allflame ladder (scripts/fetch_build_recipes.py, see also src/poe1crafter/build_import.py), picking their equipped Rare items and mapping each item's rendered mod text back to real RePoE mod groups -- ALL successfully matched mods per item (up to the real cap of 3 prefixes + 3 suffixes), not just the first 3. Each target's n_tiers is the character's actual rolled tier plus 2 tiers of slack (accepting a slightly wider, more affordable range than literally only their exact roll -- see build_import.recipe_candidate_to_dict). Implicit mods are noted per-recipe but never turned into targets: they're either fixed by the base type (nothing to craft) or from corruption/influence, a different mechanic than the prefix/suffix currency crafting this project models. `sell_price_chaos` is still an order-of-magnitude ESTIMATE (by slot + roll quality), not a real trade comp -- poe.ninja doesn't price the combinatorial space of rare items, so this is as much a judgment call as it would be for a human crafter checking trade-site comps. Regenerate with: python scripts/fetch_build_recipes.py <league>, then curate the output into this file.",
+    "description": "Recipe targets sourced from real endgame gear: one public, level-100 character per ascendancy off the official Allflame ladder (scripts/fetch_build_recipes.py, see also src/poe1crafter/build_import.py), picking their equipped Rare items and mapping each item's rendered mod text back to real RePoE mod groups -- ALL successfully matched mods per item (up to the real cap of 3 prefixes + 3 suffixes), not just the first 3. Each target's n_tiers is the character's actual rolled tier plus 2 tiers of slack. Implicit mods are noted per-recipe but never turned into targets -- fixed by the base type, or (very commonly on gloves/boots/helmets/body armour, labeled explicitly when detected) Eldritch-corrupted with Searing Exarch and/or Eater of Worlds implicits, a corruption mechanic this project doesn't model. `sell_price_chaos` is REAL trade data where available: scripts/fetch_build_recipes.py searches the official pathofexile.com trade API (no login needed, see src/poe1crafter/trade_price.py) for currently-listed items matching the same 'at least this good' target mods, and uses the median of the cheapest live listings. Falls back to an order-of-magnitude heuristic (by slot + roll quality) only when nothing is currently listed for that exact combo -- each recipe's notes say which one was used, and link the live search when real data was found. This matters a lot in practice: with real prices, most of these combos turn out to be NOT worth self-crafting (cheaper to just buy one), which the heuristic-only version of this catalog did not show. Regenerate with: python scripts/fetch_build_recipes.py <league>, then curate the output into this file.",
     "item_level": "targets are resolved against each recipe's own item_level using the real RePoE affix pool, so 'top tier' always means the best mod actually obtainable at that level"
   },
   "recipes": [
     {
-      "name": "Iron Ring: Intelligence (T1) + FireResistance (T1) + IncreasedEnergyShield (T2) + ChaosResistance (T3)",
-      "base_item_name": "Iron Ring",
+      "name": "Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)",
+      "base_item_name": "Agate Amulet",
+      "item_level": 85,
+      "targets": [
+        {"side": "prefix", "group": "SpellDamage", "n_tiers": 3, "label": "T1-T3 SpellDamage"},
+        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 4, "label": "T1-T4 IncreasedEnergyShield"}
+      ],
+      "sell_price_chaos": 1.0,
+      "base_item_cost_chaos": 0.5,
+      "notes": "Mod combo inspired by \"Foe Choker\", real Allflame ladder gear (CreatinyAfterlightBad, level 100 Inquisitor). Base also has base implicit(s): +28 to Strength and Intelligence -- not modeled as a crafting target (fixed by base type). sell_price_chaos updated from real trade data: median of 10 live listings (71 total match) was 1.0c (heuristic guess had been 75.8c) -- see https://www.pathofexile.com/trade/search/Allflame/WvK00ByrHm"
+    },
+    {
+      "name": "Lapis Amulet: Strength (T4) + IncreasedEnergyShield (T8)",
+      "base_item_name": "Lapis Amulet",
       "item_level": 84,
       "targets": [
-        {"side": "suffix", "group": "Intelligence", "n_tiers": 3, "label": "T1-T3 Intelligence"},
-        {"side": "suffix", "group": "FireResistance", "n_tiers": 3, "label": "T1-T3 FireResistance"},
-        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 4, "label": "T1-T4 IncreasedEnergyShield"},
-        {"side": "suffix", "group": "ChaosResistance", "n_tiers": 5, "label": "T1-T5 ChaosResistance"}
+        {"side": "suffix", "group": "Strength", "n_tiers": 6, "label": "T1-T6 Strength"},
+        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 10, "label": "T1-T10 IncreasedEnergyShield"}
       ],
-      "sell_price_chaos": 79.5,
+      "sell_price_chaos": 1.5,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Agony Nail\", real Allflame ladder gear (ПОТЕЙТИК, level 100 Champion). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): Adds 1 to 4 Physical Damage to Attacks."
+      "notes": "Mod combo inspired by \"Rift Idol\", real Allflame ladder gear (RaiderFixEuServers, level 100 Pathfinder). Base also has base implicit(s): +36 to Intelligence -- not modeled as a crafting target (fixed by base type). sell_price_chaos updated from real trade data: median of 10 live listings (100 total match) was 1.5c (heuristic guess had been 54.2c) -- see https://www.pathofexile.com/trade/search/Allflame/7nR4jr2lt5"
     },
     {
       "name": "Heavy Belt: ChaosResistance (T1) + IncreasedLife (T2) + LightningResistance (T5)",
@@ -27,22 +37,21 @@
         {"side": "prefix", "group": "IncreasedLife", "n_tiers": 4, "label": "T1-T4 IncreasedLife"},
         {"side": "suffix", "group": "LightningResistance", "n_tiers": 7, "label": "T1-T7 LightningResistance"}
       ],
-      "sell_price_chaos": 49.9,
+      "sell_price_chaos": 12.5,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Cataclysm Bond\", real Allflame ladder gear (BrainAllFlamed, level 100 Chieftain). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): +32 to Strength."
+      "notes": "Mod combo inspired by \"Cataclysm Bond\", real Allflame ladder gear (BrainAllFlamed, level 100 Chieftain). Base also has base implicit(s): +32 to Strength -- not modeled as a crafting target (fixed by base type). sell_price_chaos updated from real trade data: median of 10 live listings (12 total match) was 12.5c (heuristic guess had been 49.9c) -- see https://www.pathofexile.com/trade/search/Allflame/yYK7lpKGHR"
     },
     {
-      "name": "Hydrascale Gauntlets: Dexterity (T1) + IncreasedAccuracy (T1) + FireResistance (T1)",
-      "base_item_name": "Hydrascale Gauntlets",
-      "item_level": 79,
+      "name": "Unset Ring: Intelligence (T1) + ColdResistance (T1)",
+      "base_item_name": "Unset Ring",
+      "item_level": 85,
       "targets": [
-        {"side": "suffix", "group": "Dexterity", "n_tiers": 3, "label": "T1-T3 Dexterity"},
-        {"side": "suffix", "group": "IncreasedAccuracy", "n_tiers": 3, "label": "T1-T3 IncreasedAccuracy"},
-        {"side": "suffix", "group": "FireResistance", "n_tiers": 3, "label": "T1-T3 FireResistance"}
+        {"side": "suffix", "group": "Intelligence", "n_tiers": 3, "label": "T1-T3 Intelligence"},
+        {"side": "suffix", "group": "ColdResistance", "n_tiers": 3, "label": "T1-T3 ColdResistance"}
       ],
-      "sell_price_chaos": 57.6,
+      "sell_price_chaos": 5.0,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Golem Mitts\", real Allflame ladder gear (BrainAllFlamed, level 100 Chieftain). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): +5% chance to Suppress Spell Damage; Ignites you inflict spread to other Enemies within 1.2 metres."
+      "notes": "Mod combo inspired by \"Rapture Coil\", real Allflame ladder gear (qwartus_niceboat, level 100 Occultist). sell_price_chaos updated from real trade data: median of 10 live listings (36 total match) was 5.0c (heuristic guess had been 58.5c) -- see https://www.pathofexile.com/trade/search/Allflame/d86YZZBbFJ"
     },
     {
       "name": "Two-Stone Ring: Intelligence (T1) + IncreasedAccuracy (T1) + IncreasedEnergyShield (T2) + LightningResistance (T3)",
@@ -54,34 +63,21 @@
         {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 4, "label": "T1-T4 IncreasedEnergyShield"},
         {"side": "suffix", "group": "LightningResistance", "n_tiers": 5, "label": "T1-T5 LightningResistance"}
       ],
-      "sell_price_chaos": 80.6,
+      "sell_price_chaos": 203.4,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Victory Spiral\", real Allflame ladder gear (rrrocas, level 100 Slayer). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): +16% to Cold and Lightning Resistances."
+      "notes": "Mod combo inspired by \"Victory Spiral\", real Allflame ladder gear (rrrocas, level 100 Slayer) -- a 4-target combo, deliberately kept for contrast. Base also has base implicit(s): +16% to Cold and Lightning Resistances -- not modeled as a crafting target (fixed by base type). sell_price_chaos updated from real trade data: only 3 live listings exist for this exact combo (genuinely scarce), median 203.4c (1 Divine Orb) -- see https://www.pathofexile.com/trade/search/Allflame/mkgEWZeMH6. With only 3 comps this is a thin sample, more a signal of scarcity than a precise price."
     },
     {
-      "name": "Eelskin Boots: LightningResistance (T1) + MovementVelocity (T1) + Dexterity (T2)",
-      "base_item_name": "Eelskin Boots",
-      "item_level": 86,
+      "name": "Conjurer Boots: Intelligence (T1) + ColdResistance (T1)",
+      "base_item_name": "Conjurer Boots",
+      "item_level": 80,
       "targets": [
-        {"side": "suffix", "group": "LightningResistance", "n_tiers": 3, "label": "T1-T3 LightningResistance"},
-        {"side": "prefix", "group": "MovementVelocity", "n_tiers": 3, "label": "T1-T3 MovementVelocity"},
-        {"side": "suffix", "group": "Dexterity", "n_tiers": 4, "label": "T1-T4 Dexterity"}
+        {"side": "suffix", "group": "Intelligence", "n_tiers": 3, "label": "T1-T3 Intelligence"},
+        {"side": "suffix", "group": "ColdResistance", "n_tiers": 3, "label": "T1-T3 ColdResistance"}
       ],
-      "sell_price_chaos": 70.2,
+      "sell_price_chaos": 20.0,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Fate Trail\", real Allflame ladder gear (rrrocas, level 100 Slayer). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): Regenerate 0.2% of Life per second per Endurance Charge; 5% increased Action Speed."
-    },
-    {
-      "name": "Agate Amulet: SpellDamage (T1) + IncreasedEnergyShield (T2)",
-      "base_item_name": "Agate Amulet",
-      "item_level": 85,
-      "targets": [
-        {"side": "prefix", "group": "SpellDamage", "n_tiers": 3, "label": "T1-T3 SpellDamage"},
-        {"side": "prefix", "group": "IncreasedEnergyShield", "n_tiers": 4, "label": "T1-T4 IncreasedEnergyShield"}
-      ],
-      "sell_price_chaos": 75.8,
-      "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Foe Choker\", real Allflame ladder gear (CreatinyAfterlightBad, level 100 Inquisitor). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): +28 to Strength and Intelligence."
+      "notes": "Mod combo inspired by \"Phoenix Sole\", real Allflame ladder gear (CreatinyAfterlightBad, level 100 Inquisitor). sell_price_chaos updated from real trade data: median of 10 live listings (15 total match) was 20.0c (heuristic guess had been 58.5c) -- see https://www.pathofexile.com/trade/search/Allflame/yYK7lVXWSR"
     },
     {
       "name": "Feathered Arrow Quiver: IncreasedAccuracy (T1) + ColdResistance (T2) + ChaosResistance (T2)",
@@ -94,20 +90,20 @@
       ],
       "sell_price_chaos": 80.8,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Hate Brand\", real Allflame ladder gear (RaiderFixEuServers, level 100 Pathfinder). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): 30% increased Projectile Speed."
+      "notes": "Mod combo inspired by \"Hate Brand\", real Allflame ladder gear (RaiderFixEuServers, level 100 Pathfinder). Base also has base implicit(s): 30% increased Projectile Speed -- not modeled as a crafting target (fixed by base type). No live trade listings currently match this exact combo; sell_price_chaos is the heuristic (order-of-magnitude by slot + roll quality) estimate -- review before trusting."
     },
     {
-      "name": "Vermillion Ring: Strength (T1) + Intelligence (T2) + FireResistance (T4)",
-      "base_item_name": "Vermillion Ring",
-      "item_level": 85,
+      "name": "Hydrascale Gauntlets: Dexterity (T1) + IncreasedAccuracy (T1) + FireResistance (T1)",
+      "base_item_name": "Hydrascale Gauntlets",
+      "item_level": 79,
       "targets": [
-        {"side": "suffix", "group": "Strength", "n_tiers": 3, "label": "T1-T3 Strength"},
-        {"side": "suffix", "group": "Intelligence", "n_tiers": 4, "label": "T1-T4 Intelligence"},
-        {"side": "suffix", "group": "FireResistance", "n_tiers": 6, "label": "T1-T6 FireResistance"}
+        {"side": "suffix", "group": "Dexterity", "n_tiers": 3, "label": "T1-T3 Dexterity"},
+        {"side": "suffix", "group": "IncreasedAccuracy", "n_tiers": 3, "label": "T1-T3 IncreasedAccuracy"},
+        {"side": "suffix", "group": "FireResistance", "n_tiers": 3, "label": "T1-T3 FireResistance"}
       ],
-      "sell_price_chaos": 64.2,
+      "sell_price_chaos": 57.6,
       "base_item_cost_chaos": 0.5,
-      "notes": "Mod combo inspired by \"Brimstone Knuckle\", real Allflame ladder gear (KatCat, level 100 Reliquarian). sell_price_chaos is an ESTIMATE (order-of-magnitude by slot + roll quality), not a real trade comp -- review before trusting. Base also has implicit(s) not modeled here (fixed by base type or from corruption/influence, not craftable via currency): 8% increased maximum Life."
+      "notes": "Mod combo inspired by \"Golem Mitts\", real Allflame ladder gear (BrainAllFlamed, level 100 Chieftain). Base also Eldritch-corrupted with both a Searing Exarch and an Eater of Worlds implicit: +5% chance to Suppress Spell Damage; Ignites you inflict spread to other Enemies within 1.2 metres -- not modeled as a crafting target (a corruption gamble via Awakener's Orb, a different mechanic than currency crafting). No live trade listings currently match this exact combo; sell_price_chaos is the heuristic (order-of-magnitude by slot + roll quality) estimate -- review before trusting."
     }
   ]
 }
