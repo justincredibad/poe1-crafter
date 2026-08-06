@@ -4,6 +4,7 @@ from poe1crafter import data_loader
 from poe1crafter.build_import import (
     RELEVANT_ITEM_CLASSES,
     build_recipe_candidate,
+    influence_extra_tags,
     match_item_mod,
     normalize_mod_text,
     recipe_candidate_to_dict,
@@ -142,6 +143,80 @@ def test_build_recipe_candidate_skips_crafted_mods():
     groups = {m.group for m in cand.matches}
     assert "FireResistance" not in groups
     assert "IncreasedLife" in groups and "ChaosResistance" in groups
+
+
+def test_match_item_mod_handles_global_critical_strike_wording():
+    # Regression: GGG's rendered text for these two mods includes "Global"
+    # ("+#% to Global Critical Strike Multiplier" / "#% increased Global
+    # Critical Strike Chance"), but the mapping table only had the
+    # non-"Global" wording, so a real "+23% to Global Critical Strike
+    # Multiplier" line matched nothing at all.
+    data = data_loader.load()
+    base = data.base_item("Agate Amulet")
+    m = match_item_mod(data, base, 85, "+15% to Global Critical Strike Multiplier")
+    assert m is not None and m.group == "CriticalStrikeMultiplier"
+    m2 = match_item_mod(data, base, 85, "20% increased Global Critical Strike Chance")
+    assert m2 is not None and m2.group == "CriticalStrikeChanceIncrease"
+
+
+def test_influence_extra_tags_uses_conqueror_monster_form_names():
+    # Regression: the API's `influences` dict is keyed by conqueror name
+    # (warlord, hunter, redeemer, crusader, shaper, elder), but RePoE's
+    # spawn_weight tags for the four "Conquerors of the Atlas" influences
+    # use each conqueror's monster-form name instead -- Drox the Warlord's
+    # beast form is "the Adjudicator", so it's "helmet_adjudicator", not
+    # "helmet_warlord". Shaper/Elder use their own name directly.
+    data = data_loader.load()
+    base = data.base_item("Blizzard Crown")
+    tags = influence_extra_tags(base, {"warlord": True})
+    assert "helmet_adjudicator" in tags
+    assert not any("warlord" in t for t in tags)
+
+    tags_shaper = influence_extra_tags(base, {"shaper": True})
+    assert "helmet_shaper" in tags_shaper
+
+
+def test_match_item_mod_finds_influence_exclusive_mod_with_correct_tag():
+    data = data_loader.load()
+    base = data.base_item("Blizzard Crown")
+    tags = influence_extra_tags(base, {"warlord": True})
+    # CriticalStrikeMultiplierInfluence1 (helmet_adjudicator-only, [11,13])
+    # isn't reachable at all without the influence tag.
+    assert match_item_mod(data, base, 87, "+12% to Global Critical Strike Multiplier") is None
+    m = match_item_mod(data, base, 87, "+12% to Global Critical Strike Multiplier", extra_tags=tags)
+    assert m is not None
+    assert m.mod_id == "CriticalStrikeMultiplierInfluence1"
+
+
+def test_build_recipe_candidate_labels_influence_exclusive_mods_instead_of_dropping_silently():
+    data = data_loader.load()
+    item = {
+        "rarity": "Rare", "baseType": "Blizzard Crown", "name": "Test", "ilvl": 87,
+        "influences": {"warlord": True},
+        "explicitMods": [
+            {"description": "+46% to Lightning Resistance"},
+            {"description": "+35% to Chaos Resistance"},
+            {"description": "+12% to Global Critical Strike Multiplier"},
+        ],
+    }
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
+    assert cand is not None
+    assert len(cand.matches) == 2  # the influence-exclusive mod isn't a target
+    assert "Warlord-influenced" in cand.notes
+    assert "Global Critical Strike Multiplier" in cand.notes
+    assert "Awakener's Orb" in cand.notes
+
+
+def test_build_recipe_candidate_notes_unrecognized_mods_instead_of_dropping_silently():
+    data = data_loader.load()
+    item = _fake_item("Agate Amulet", 85, [
+        ("+85 to maximum Life", False),
+        ("+35% to Chaos Resistance", False),
+        ("Some Totally Made Up Mod Text That Matches Nothing", False),
+    ])
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
+    assert cand is not None
+    assert "Some Totally Made Up Mod Text That Matches Nothing" in cand.notes
 
 
 def test_match_item_mod_finds_hybrid_mods():

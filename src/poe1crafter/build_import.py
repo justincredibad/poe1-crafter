@@ -56,6 +56,38 @@ RELEVANT_ITEM_CLASSES = {
 # literally), only the digits themselves vary per roll.
 _NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
 
+# The API's `influences` dict is keyed by conqueror name (shaper, elder,
+# crusader, hunter, redeemer, warlord), but RePoE's spawn_weight tags for
+# influence-exclusive mods use each conqueror's monster-form name instead
+# for the four "Conquerors of the Atlas" ones -- e.g. Drox, the Warlord's
+# beast form is "the Adjudicator", so a Warlord-influenced item's
+# exclusive mods are tagged "<slot>_adjudicator", not "<slot>_warlord".
+# Shaper/Elder use their own name directly. Verified against
+# data/repoe/tags.min.json (every "helmet_*" tag), not guessed.
+_INFLUENCE_TO_TAG_SUFFIX = {
+    "shaper": "shaper",
+    "elder": "elder",
+    "crusader": "crusader",
+    "hunter": "basilisk",
+    "redeemer": "eyrie",
+    "warlord": "adjudicator",
+}
+
+
+def influence_extra_tags(base_item, influences: dict) -> frozenset[str]:
+    """An item's active `influences` (e.g. {"warlord": True}) -> the actual
+    spawn_weight tags its influence-exclusive mod pool uses. Combines
+    every one of the base's own tags with the influence's tag suffix
+    (rather than guessing which single tag is "the" slot tag), since
+    eligible_mods only cares whether *any* of a mod's spawn_weight tags
+    is present -- extra combinations that don't correspond to a real tag
+    are simply never matched by anything, at no cost."""
+    suffixes = {_INFLUENCE_TO_TAG_SUFFIX[k] for k, active in (influences or {}).items()
+                if active and k in _INFLUENCE_TO_TAG_SUFFIX}
+    if not suffixes:
+        return frozenset()
+    return frozenset(f"{tag}_{suffix}" for tag in base_item.tags for suffix in suffixes)
+
 
 def normalize_mod_text(desc: str) -> str:
     """"+97 to maximum Life" -> "+# to maximum life": blank out numbers so
@@ -88,7 +120,9 @@ MOD_TEXT_TO_STAT_ID: dict[str, str] = {
     "#% increased evasion rating": "evasion_rating_+%",
     "+# to accuracy rating": "accuracy_rating",
     "#% increased critical strike chance": "critical_strike_chance_+%",
+    "#% increased global critical strike chance": "critical_strike_chance_+%",
     "+#% to critical strike multiplier": "base_critical_strike_multiplier_+",
+    "+#% to global critical strike multiplier": "base_critical_strike_multiplier_+",
     "+# to strength": "additional_strength",
     "+# to dexterity": "additional_dexterity",
     "+# to intelligence": "additional_intelligence",
@@ -116,13 +150,15 @@ class MatchedMod:
 
 
 def match_item_mod(
-    data: RePoEData, base_item, item_level: int, description: str
+    data: RePoEData, base_item, item_level: int, description: str,
+    extra_tags: frozenset[str] = frozenset(),
 ) -> MatchedMod | None:
     """Best-effort: map one rendered mod description to a real RePoE mod,
     or None if it's not in MOD_TEXT_TO_STAT_ID, or its value doesn't land
     in any tier's range (e.g. a mod from a different base's pool, a
-    corrupted implicit, or a master/bench-crafted mod that isn't part of
-    the random roll pool at all).
+    corrupted implicit, an influence-exclusive mod not eligible without
+    that influence tag -- see `extra_tags` -- or a master/bench-crafted
+    mod that isn't part of the random roll pool at all).
 
     Hybrid mods (more than one stat, e.g. a combined "local armour +%" /
     "maximum life" prefix) are legitimate candidates, not just
@@ -130,7 +166,15 @@ def match_item_mod(
     of the mod's stats at a time, so the search below matches against
     whichever of a candidate's stats has the right id, using *that
     specific stat's* [min, max] for the value-range check (not
-    necessarily the mod's first stat)."""
+    necessarily the mod's first stat).
+
+    `extra_tags` widens the eligible pool the same way a base item's own
+    tags do -- pass an item's active influence tags (e.g. {"warlord"}) to
+    also consider influence-exclusive mods. Left empty by default (the
+    normal, non-influence-exclusive pool), since this project's crafting
+    model doesn't cover influence-exclusive crafting (Awakener's Orb) as
+    an action; callers use this parameter only to *detect* that a mod is
+    influence-exclusive, not to target one."""
     template = normalize_mod_text(description)
     stat_id = MOD_TEXT_TO_STAT_ID.get(template)
     if stat_id is None:
@@ -141,7 +185,7 @@ def match_item_mod(
     value = values[0]
 
     for side in ("prefix", "suffix"):
-        pool = eligible_mods(data, base_item, item_level, side)
+        pool = eligible_mods(data, base_item, item_level, side, extra_tags=extra_tags)
         candidates = []
         for wm in pool:
             for stat in wm.mod.stats:
@@ -177,9 +221,20 @@ def fetch_ladder_page(league: str, limit: int = 200, offset: int = 0) -> list[di
     return data.get("entries", [])
 
 
+def fetch_character_profile(account_name: str, character_name: str) -> dict:
+    """Raw {"items": [...], "character": {"name", "class", "level", ...}}
+    from the official character-window API -- this is GGG's own public
+    endpoint (distinct from poe.ninja's internal builds/profiles API,
+    which this project deliberately doesn't call; see the module
+    docstring). Only works if the character's official profile is public,
+    which isn't guaranteed just because poe.ninja displays a build for it
+    (poe.ninja's own tracking and the official profile-privacy toggle are
+    independent) -- callers should handle that failing per character."""
+    return _api_get(ITEMS_URL, {"accountName": account_name, "character": character_name})
+
+
 def fetch_character_items(account_name: str, character_name: str) -> list[dict]:
-    data = _api_get(ITEMS_URL, {"accountName": account_name, "character": character_name})
-    return data.get("items", [])
+    return fetch_character_profile(account_name, character_name).get("items", [])
 
 
 def pick_one_public_character_per_class(
@@ -291,13 +346,30 @@ def build_recipe_candidate(
         return None
 
     ilvl = item.get("ilvl", 84)
+    influence_tags = influence_extra_tags(base, item.get("influences") or {})
     matches: list[MatchedMod] = []
     seen_mod_ids: set[str] = set()
+    influence_exclusive_descs: list[str] = []
+    unrecognized_descs: list[str] = []
     for m in item.get("explicitMods", []):
         if m.get("flags", {}).get("crafted"):
             continue
-        matched = match_item_mod(data, base, ilvl, m["description"])
+        desc = m["description"]
+        matched = match_item_mod(data, base, ilvl, desc)
         if not matched:
+            # Not eligible from the normal pool -- check whether it's
+            # eligible *with* the item's influence tag(s), which means
+            # it's a real mod, just from an influence-exclusive pool
+            # (Awakener's Orb territory, not currency crafting) rather
+            # than something unrecognized. This only catches mods from a
+            # *single*-influence pool; an item combined via Awakener's
+            # Orb can pull from an even wider dual-influence pool this
+            # check doesn't reproduce, so it's a partial safety net, not
+            # a complete one -- those still fall through to unrecognized.
+            if influence_tags and match_item_mod(data, base, ilvl, desc, extra_tags=influence_tags):
+                influence_exclusive_descs.append(desc)
+            else:
+                unrecognized_descs.append(desc)
             continue
         # A hybrid mod's stats each render as their own tooltip line (e.g.
         # "21% increased Armour" / "+14 to maximum Life" from one combined
@@ -327,6 +399,30 @@ def build_recipe_candidate(
             "crafting this project models."
         )
 
+    influence_note = ""
+    if influence_exclusive_descs:
+        active_influences = sorted(k for k, v in (item.get("influences") or {}).items() if v)
+        influence_note = (
+            f" This item is {'/'.join(i.capitalize() for i in active_influences)}-influenced; "
+            + "; ".join(influence_exclusive_descs)
+            + " come from that influence's exclusive mod pool (needs an Awakener's Orb / influence-specific "
+            "fossils to target, not plain currency crafting), so not turned into a target here."
+        )
+
+    unrecognized_note = ""
+    if unrecognized_descs:
+        unrecognized_note = (
+            " Explicit mod(s) not reflected in the targets above: " + "; ".join(unrecognized_descs)
+            + " -- couldn't confidently attribute these to a real, currently-obtainable mod. Possible "
+            "causes: the mod text isn't in this generator's text->mod mapping table yet; the value "
+            "exceeds every tier this project's data has for this base (which happens on "
+            "Eldritch-corrupted items, where corruption can push a mod past its normal roll range, "
+            "and on Awakener's-Orb-combined dual-influence items, which pull from an even wider pool "
+            "than the single-influence check above covers); or the base/mod pool has changed since "
+            "the RePoE snapshot this project uses was captured. Not a claim the item has no other "
+            "good mods -- just that this generator couldn't pin these specific ones down."
+        )
+
     return RecipeCandidate(
         name=f"{base_name}: {label_bits}",
         base_item_name=base_name,
@@ -337,7 +433,7 @@ def build_recipe_candidate(
             f"Mod combo inspired by \"{display_name}\", real {league} ladder gear "
             f"({source_label}). sell_price_chaos is an ESTIMATE (order-of-magnitude "
             f"by slot + roll quality), not a real trade comp -- review before trusting."
-            f"{implicit_note}"
+            f"{implicit_note}{influence_note}{unrecognized_note}"
         ),
     )
 
