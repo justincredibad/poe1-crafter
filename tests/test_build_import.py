@@ -144,6 +144,39 @@ def test_build_recipe_candidate_skips_crafted_mods():
     assert "IncreasedLife" in groups and "ChaosResistance" in groups
 
 
+def test_match_item_mod_finds_hybrid_mods():
+    # Regression: match_item_mod used to require len(mod.stats) == 1,
+    # silently discarding every hybrid mod (e.g. a combined local-Armour +
+    # Life prefix) entirely -- a real "Golem Mitts" (Hydrascale Gauntlets)
+    # item surfaced this: LocalBaseArmourAndLife1 has two stats
+    # (local_base_physical_damage_reduction_rating, base_maximum_life),
+    # each of which renders as its own tooltip line and must be matchable
+    # via that specific stat's own [min, max] range.
+    data = data_loader.load()
+    base = data.base_item("Astral Plate")
+    armour_line = match_item_mod(data, base, 40, "+26 to Armour")
+    life_line = match_item_mod(data, base, 40, "+20 to maximum Life")
+    assert armour_line is not None and life_line is not None
+    assert armour_line.mod_id == life_line.mod_id == "LocalBaseArmourAndLife1"
+    assert armour_line.group == life_line.group == "BaseLocalDefencesAndLife"
+
+
+def test_build_recipe_candidate_dedupes_hybrid_mod_to_one_target():
+    # A hybrid mod's two stat lines must collapse to one target, not two
+    # -- they come from a single prefix/suffix slot.
+    data = data_loader.load()
+    item = _fake_item("Astral Plate", 40, [
+        ("+26 to Armour", False),
+        ("+20 to maximum Life", False),
+        ("+15 to Strength", False),
+    ])
+    cand = build_recipe_candidate(data, item, "test", "TestLeague", min_targets=2)
+    assert cand is not None
+    assert len(cand.matches) == 2
+    mod_ids = {m.mod_id for m in cand.matches}
+    assert mod_ids == {"LocalBaseArmourAndLife1", "Strength2"}
+
+
 def test_build_recipe_candidate_ignores_non_rare():
     data = data_loader.load()
     item = _fake_item("Agate Amulet", 85, [

@@ -93,6 +93,7 @@ MOD_TEXT_TO_STAT_ID: dict[str, str] = {
     "+# to dexterity": "additional_dexterity",
     "+# to intelligence": "additional_intelligence",
     "#% increased armour": "local_physical_damage_reduction_rating_+%",
+    "+# to armour": "local_base_physical_damage_reduction_rating",
     "#% increased armour and evasion": "local_armour_and_evasion_+%",
     "#% increased armour and energy shield": "local_armour_and_energy_shield_+%",
     "#% increased evasion and energy shield": "local_evasion_and_energy_shield_+%",
@@ -118,9 +119,18 @@ def match_item_mod(
     data: RePoEData, base_item, item_level: int, description: str
 ) -> MatchedMod | None:
     """Best-effort: map one rendered mod description to a real RePoE mod,
-    or None if it's not in MOD_TEXT_TO_STAT_ID, not a crafted/hybrid mod
-    this table doesn't cover, or its value doesn't land in any tier's
-    range (e.g. a mod from a different base's pool, or a corrupted implicit)."""
+    or None if it's not in MOD_TEXT_TO_STAT_ID, or its value doesn't land
+    in any tier's range (e.g. a mod from a different base's pool, a
+    corrupted implicit, or a master/bench-crafted mod that isn't part of
+    the random roll pool at all).
+
+    Hybrid mods (more than one stat, e.g. a combined "local armour +%" /
+    "maximum life" prefix) are legitimate candidates, not just
+    single-stat ones -- a rendered tooltip line only ever describes one
+    of the mod's stats at a time, so the search below matches against
+    whichever of a candidate's stats has the right id, using *that
+    specific stat's* [min, max] for the value-range check (not
+    necessarily the mod's first stat)."""
     template = normalize_mod_text(description)
     stat_id = MOD_TEXT_TO_STAT_ID.get(template)
     if stat_id is None:
@@ -132,15 +142,17 @@ def match_item_mod(
 
     for side in ("prefix", "suffix"):
         pool = eligible_mods(data, base_item, item_level, side)
-        candidates = [
-            wm for wm in pool
-            if len(wm.mod.stats) == 1 and wm.mod.stats[0]["id"] == stat_id
-        ]
+        candidates = []
+        for wm in pool:
+            for stat in wm.mod.stats:
+                if stat["id"] == stat_id:
+                    candidates.append((wm, stat))
+                    break
         if not candidates:
             continue
-        tiers = sorted(candidates, key=lambda wm: -wm.mod.required_level)
-        for rank, wm in enumerate(tiers, start=1):
-            lo, hi = wm.mod.stats[0]["min"], wm.mod.stats[0]["max"]
+        tiers = sorted(candidates, key=lambda pair: -pair[0].mod.required_level)
+        for rank, (wm, stat) in enumerate(tiers, start=1):
+            lo, hi = stat["min"], stat["max"]
             if min(lo, hi) <= value <= max(lo, hi):
                 group = wm.mod.groups[0] if wm.mod.groups else wm.mod.id
                 return MatchedMod(
@@ -280,12 +292,22 @@ def build_recipe_candidate(
 
     ilvl = item.get("ilvl", 84)
     matches: list[MatchedMod] = []
+    seen_mod_ids: set[str] = set()
     for m in item.get("explicitMods", []):
         if m.get("flags", {}).get("crafted"):
             continue
         matched = match_item_mod(data, base, ilvl, m["description"])
-        if matched:
-            matches.append(matched)
+        if not matched:
+            continue
+        # A hybrid mod's stats each render as their own tooltip line (e.g.
+        # "21% increased Armour" / "+14 to maximum Life" from one combined
+        # affix), so two different description lines can independently
+        # resolve to the same underlying mod_id -- that's still only one
+        # prefix/suffix slot, not two separate targets.
+        if matched.mod_id in seen_mod_ids:
+            continue
+        seen_mod_ids.add(matched.mod_id)
+        matches.append(matched)
     if len(matches) < min_targets:
         return None
 
