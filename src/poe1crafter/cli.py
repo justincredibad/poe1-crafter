@@ -5,6 +5,8 @@
         --prices data/sample_prices.json
 
     poe1craft scan --recipes data/recipes.json --prices data/sample_prices.json
+
+    poe1craft serve
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import pathlib
 import sys
 
 from . import data_loader
-from .pricing import SAMPLE_PRICES_PATH, PriceBook
+from .pricing import DEFAULT_PRICES_PATH, PriceBook
 from .scan import build_price_map, load_recipes, scan
 from .strategies import CraftingProblem, solve, top_tier_target
 
@@ -81,6 +83,26 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        from . import webapp
+    except ImportError:
+        print(
+            "error: the web GUI needs Flask. Install it with:\n"
+            "  pip install -e \".[web]\"",
+            file=sys.stderr,
+        )
+        return 1
+
+    app = webapp.create_app(
+        prices_path=pathlib.Path(args.prices) if args.prices else None,
+        recipes_path=pathlib.Path(args.recipes) if args.recipes else None,
+    )
+    print(f"poe1crafter GUI: http://{args.host}:{args.port}")
+    app.run(host=args.host, port=args.port, debug=args.debug)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="poe1craft", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -92,13 +114,21 @@ def build_parser() -> argparse.ArgumentParser:
                           help="required prefix mod group, e.g. IncreasedLife:2 (top 2 tiers)")
     craft_p.add_argument("--suffix", action="append", default=[], metavar="GROUP[:N_TIERS]",
                           help="required suffix mod group")
-    craft_p.add_argument("--prices", default=str(SAMPLE_PRICES_PATH), help="path to a price snapshot JSON")
+    craft_p.add_argument("--prices", default=str(DEFAULT_PRICES_PATH), help="path to a price snapshot JSON (default: live snapshot if fetched, else the sample)")
     craft_p.set_defaults(func=cmd_craft)
 
     scan_p = sub.add_parser("scan", help="rank a catalog of recipes by expected profit")
     scan_p.add_argument("--recipes", required=True, help="path to a recipes JSON catalog")
-    scan_p.add_argument("--prices", default=str(SAMPLE_PRICES_PATH), help="path to a price snapshot JSON")
+    scan_p.add_argument("--prices", default=str(DEFAULT_PRICES_PATH), help="path to a price snapshot JSON (default: live snapshot if fetched, else the sample)")
     scan_p.set_defaults(func=cmd_scan)
+
+    serve_p = sub.add_parser("serve", help="run the local web GUI")
+    serve_p.add_argument("--host", default="127.0.0.1")
+    serve_p.add_argument("--port", type=int, default=5000)
+    serve_p.add_argument("--prices", default=None, help="path to a price snapshot JSON (default: live snapshot if fetched, else the sample)")
+    serve_p.add_argument("--recipes", default=None, help="path to a recipes JSON catalog (default: data/recipes.json)")
+    serve_p.add_argument("--debug", action="store_true")
+    serve_p.set_defaults(func=cmd_serve)
 
     return parser
 

@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>poe1crafter</title>
+<style>
+  :root {
+    --bg: #14141a;
+    --panel: #1c1c24;
+    --panel-2: #24242e;
+    --border: #34343f;
+    --text: #e7e3d8;
+    --text-dim: #9b968a;
+    --gold: #c8aa6e;
+    --gold-bright: #e2c185;
+    --green: #6fbf73;
+    --red: #d97070;
+    --blue: #7aa2c9;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  header {
+    padding: 18px 24px 0 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    margin: 0 0 4px 0;
+    font-size: 20px;
+    color: var(--gold-bright);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  header p {
+    margin: 0 0 14px 0;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+  nav {
+    display: flex;
+    gap: 4px;
+  }
+  nav button {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    padding: 10px 16px;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+  nav button.active {
+    color: var(--gold-bright);
+    border-bottom-color: var(--gold);
+  }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 22px 24px 60px 24px;
+  }
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  .panel h2 {
+    margin: 0 0 14px 0;
+    font-size: 14px;
+    color: var(--gold-bright);
+    font-weight: 600;
+  }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  input, select {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 7px 9px;
+    font-size: 13.5px;
+    min-width: 0;
+  }
+  input:focus, select:focus { outline: 1px solid var(--gold); border-color: var(--gold); }
+  input[type="number"] { width: 70px; }
+
+  .btn {
+    background: var(--gold);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 4px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--gold-bright); }
+  .btn.secondary {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 500;
+  }
+  .btn.secondary:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+
+  .target-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .target-row:last-child { border-bottom: none; }
+  .target-row .field { flex: 1; min-width: 140px; }
+  .target-row .field.tiers { flex: 0 0 90px; min-width: 90px; }
+  .target-hint { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .remove-target {
+    background: none; border: none; color: var(--red); cursor: pointer; font-size: 16px;
+    padding: 6px 8px;
+  }
+
+  .targets-block { margin-bottom: 10px; }
+  .targets-block > .label { font-size: 12px; color: var(--blue); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .stat .value { font-size: 19px; font-weight: 700; color: var(--gold-bright); }
+  .stat .value.profit-pos { color: var(--green); }
+  .stat .value.profit-neg { color: var(--red); }
+  .stat .label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 2px; }
+
+  .badge {
+    display: inline-block;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .badge.warn { color: #e2b04e; border-color: #4a3d1f; background: #2a2412; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-dim); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; cursor: pointer; user-select: none; }
+  th:hover { color: var(--gold-bright); }
+  tbody tr:hover { background: var(--panel-2); }
+  td.profit-pos { color: var(--green); font-weight: 600; }
+  td.profit-neg { color: var(--red); font-weight: 600; }
+  td.name { max-width: 340px; white-space: normal; }
+  td.err { color: var(--red); text-align: left; }
+
+  .muted { color: var(--text-dim); }
+  .error-box {
+    background: #2a1616;
+    border: 1px solid #5a2c2c;
+    color: #e29b9b;
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  .loading { color: var(--text-dim); font-size: 13px; margin-top: 10px; }
+  footer { text-align: center; color: var(--text-dim); font-size: 11.5px; padding: 20px; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>poe1crafter</h1>
+  <p>Expected crafting cost/steps and profit scanning for Path of Exile 1, built on real RePoE affix-pool data.</p>
+  <nav>
+    <button class="tab-btn active" data-tab="craft">Craft Calculator</button>
+    <button class="tab-btn" data-tab="scan">Profit Scanner</button>
+  </nav>
+</header>
+
+<main>
+
+  <div id="tab-craft" class="tab active">
+    <div class="panel">
+      <h2>Item</h2>
+      <div class="row">
+        <div class="field" style="flex: 2; min-width: 220px;">
+          <label for="craft-base">Base item</label>
+          <input id="craft-base" list="base-list" placeholder="e.g. Agate Amulet" autocomplete="off">
+          <datalist id="base-list"></datalist>
+        </div>
+        <div class="field">
+          <label for="craft-ilvl">Item level</label>
+          <input id="craft-ilvl" type="number" min="1" max="100" value="85">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Target mods</h2>
+      <div class="targets-block">
+        <div class="label">Prefixes</div>
+        <div id="craft-prefixes"></div>
+        <button class="btn secondary small" type="button" data-add="craft-prefixes" data-side="prefix">+ Add prefix target</button>
+      </div>
+      <div class="targets-block">
+        <div class="label">Suffixes</div>
+        <div id="craft-suffixes"></div>
+        <button class="btn secondary small" type="button" data-add="craft-suffixes" data-side="suffix">+ Add suffix target</button>
+      </div>
+    </div>
+
+    <button class="btn" id="craft-solve">Solve</button>
+    <span id="craft-status" class="loading"></span>
+
+    <div id="craft-result"></div>
+  </div>
+
+  <div id="tab-scan" class="tab">
+    <div class="panel">
+      <h2>Recipe catalog <span id="scan-price-badge"></span></h2>
+      <p class="muted" style="margin: 0 0 12px 0; font-size: 12.5px;">
+        Ranked by expected profit. <code>sell_price_chaos</code> in <code>data/recipes.json</code> is a market
+        judgment call, not fetched data -- poe.ninja doesn't price the combinatorial space of rare item mod combos.
+      </p>
+      <div id="scan-table-wrap"><span class="loading">Loading...</span></div>
+    </div>
+
+    <div class="panel">
+      <h2>Try your own recipe</h2>
+      <div class="row">
+        <div class="field" style="flex: 2; min-width: 220px;">
+          <label for="scan-base">Base item</label>
+          <input id="scan-base" list="base-list" placeholder="e.g. Vermillion Ring" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="scan-ilvl">Item level</label>
+          <input id="scan-ilvl" type="number" min="1" max="100" value="85">
+        </div>
+        <div class="field">
+          <label for="scan-sell">Sell price (chaos)</label>
+          <input id="scan-sell" type="number" min="0" step="0.5" value="20">
+        </div>
+        <div class="field">
+          <label for="scan-basecost">Base item cost (chaos)</label>
+          <input id="scan-basecost" type="number" min="0" step="0.1" value="0.2">
+        </div>
+      </div>
+      <div class="targets-block" style="margin-top: 12px;">
+        <div class="label">Prefixes</div>
+        <div id="scan-prefixes"></div>
+        <button class="btn secondary small" type="button" data-add="scan-prefixes" data-side="prefix">+ Add prefix target</button>
+      </div>
+      <div class="targets-block">
+        <div class="label">Suffixes</div>
+        <div id="scan-suffixes"></div>
+        <button class="btn secondary small" type="button" data-add="scan-suffixes" data-side="suffix">+ Add suffix target</button>
+      </div>
+      <button class="btn" id="scan-evaluate">Evaluate &amp; add to table</button>
+      <span id="scan-status" class="loading"></span>
+    </div>
+  </div>
+
+</main>
+
+<footer>poe1crafter &middot; local tool, no data leaves your machine &middot; <a href="https://github.com" target="_blank" rel="noopener">source</a></footer>
+
+<script>
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+// ---------- tabs ----------
+$$('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab-btn').forEach(b => b.classList.remove('active'));
+    $$('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    $('#tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------- base item autocomplete ----------
+let baseListTimer = null;
+async function refreshBaseList(query) {
+  const res = await fetch('/api/bases?q=' + encodeURIComponent(query || ''));
+  const items = await res.json();
+  const dl = $('#base-list');
+  dl.innerHTML = '';
+  for (const it of items) {
+    const opt = document.createElement('option');
+    opt.value = it.name;
+    opt.label = it.item_class;
+    dl.appendChild(opt);
+  }
+}
+function wireBaseInput(inputEl) {
+  inputEl.addEventListener('input', () => {
+    clearTimeout(baseListTimer);
+    baseListTimer = setTimeout(() => refreshBaseList(inputEl.value), 150);
+  });
+}
+refreshBaseList('');
+
+// ---------- target rows ----------
+// Each target row: { side, group-select, n_tiers-input, hint-span, container }
+function makeTargetRow(container, side, baseInputEl, ilvlInputEl) {
+  const row = document.createElement('div');
+  row.className = 'target-row';
+  row.innerHTML = `
+    <div class="field">
+      <label>Mod group</label>
+      <select class="group-select"><option value="">-- pick base item first --</option></select>
+      <div class="target-hint"></div>
+    </div>
+    <div class="field tiers">
+      <label>Accept tiers</label>
+      <input type="number" class="tiers-input" min="1" max="1" value="1">
+    </div>
+    <button type="button" class="remove-target" title="remove">&times;</button>
+  `;
+  container.appendChild(row);
+
+  row.querySelector('.remove-target').addEventListener('click', () => row.remove());
+
+  const groupSelect = row.querySelector('.group-select');
+  const tiersInput = row.querySelector('.tiers-input');
+  const hint = row.querySelector('.target-hint');
+
+  row._side = side;
+  row._groupSelect = groupSelect;
+  row._tiersInput = tiersInput;
+
+  async function loadGroups() {
+    const base = baseInputEl.value.trim();
+    const ilvl = ilvlInputEl.value;
+    if (!base) return;
+    groupSelect.innerHTML = '<option value="">loading...</option>';
+    try {
+      const res = await fetch(`/api/groups?base=${encodeURIComponent(base)}&ilvl=${encodeURIComponent(ilvl)}&side=${side}`);
+      if (!res.ok) { groupSelect.innerHTML = '<option value="">(no mods found)</option>'; return; }
+      const groups = await res.json();
+      groupSelect.innerHTML = '';
+      for (const g of groups) {
+        const opt = document.createElement('option');
+        opt.value = g.group;
+        opt.dataset.nTiers = g.n_tiers;
+        opt.dataset.example = g.example_stat;
+        opt.textContent = `${g.group} (${g.n_tiers} tier${g.n_tiers === 1 ? '' : 's'})`;
+        groupSelect.appendChild(opt);
+      }
+      updateHint();
+    } catch (e) {
+      groupSelect.innerHTML = '<option value="">(error loading)</option>';
+    }
+  }
+
+  function updateHint() {
+    const opt = groupSelect.selectedOptions[0];
+    if (!opt || !opt.dataset.nTiers) { hint.textContent = ''; return; }
+    tiersInput.max = opt.dataset.nTiers;
+    if (Number(tiersInput.value) > Number(opt.dataset.nTiers)) tiersInput.value = opt.dataset.nTiers;
+    hint.textContent = `best tier: ${opt.dataset.example}`;
+  }
+
+  groupSelect.addEventListener('change', updateHint);
+  row._reload = loadGroups;
+  loadGroups();
+  return row;
+}
+
+function wireAddButtons() {
+  $$('[data-add]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const container = $('#' + btn.dataset.add);
+      const prefix = btn.dataset.add.startsWith('craft') ? 'craft' : 'scan';
+      const baseInput = $('#' + prefix + '-base');
+      const ilvlInput = $('#' + prefix + '-ilvl');
+      makeTargetRow(container, btn.dataset.side, baseInput, ilvlInput);
+    });
+  });
+}
+wireAddButtons();
+
+function reloadAllTargetGroups(container) {
+  $$('.target-row', container).forEach(row => row._reload());
+}
+
+function debounce(fn, ms) {
+  let t = null;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+// Reload a tab's target-group dropdowns whenever its base item or item
+// level changes -- 'input' (debounced) so it also reacts to picking a
+// <datalist> suggestion, not just on blur.
+function wireGroupReload(baseId, ilvlId, prefixContainerId, suffixContainerId) {
+  const reload = debounce(() => {
+    reloadAllTargetGroups($('#' + prefixContainerId));
+    reloadAllTargetGroups($('#' + suffixContainerId));
+  }, 200);
+  [baseId, ilvlId].forEach(id => {
+    $('#' + id).addEventListener('input', reload);
+    $('#' + id).addEventListener('change', reload);
+  });
+}
+
+function collectTargets(container) {
+  return $$('.target-row', container).map(row => ({
+    group: row._groupSelect.value,
+    n_tiers: Number(row._tiersInput.value) || 1,
+  })).filter(t => t.group);
+}
+
+// ---------- craft tab ----------
+wireBaseInput($('#craft-base'));
+makeTargetRow($('#craft-prefixes'), 'prefix', $('#craft-base'), $('#craft-ilvl'));
+makeTargetRow($('#craft-suffixes'), 'suffix', $('#craft-base'), $('#craft-ilvl'));
+
+wireGroupReload('craft-base', 'craft-ilvl', 'craft-prefixes', 'craft-suffixes');
+
+$('#craft-solve').addEventListener('click', async () => {
+  const base = $('#craft-base').value.trim();
+  const ilvl = Number($('#craft-ilvl').value);
+  const prefixes = collectTargets($('#craft-prefixes'));
+  const suffixes = collectTargets($('#craft-suffixes'));
+  const resultEl = $('#craft-result');
+  const statusEl = $('#craft-status');
+  if (!base) { resultEl.innerHTML = errorBox('Enter a base item.'); return; }
+  if (!prefixes.length && !suffixes.length) { resultEl.innerHTML = errorBox('Add at least one target mod.'); return; }
+
+  statusEl.textContent = 'Solving...';
+  resultEl.innerHTML = '';
+  try {
+    const res = await fetch('/api/craft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base_item: base, ilvl, prefixes, suffixes }),
+    });
+    const data = await res.json();
+    statusEl.textContent = '';
+    if (!res.ok) { resultEl.innerHTML = errorBox(data.error || 'request failed'); return; }
+    resultEl.innerHTML = renderCraftResult(data);
+  } catch (e) {
+    statusEl.textContent = '';
+    resultEl.innerHTML = errorBox(String(e));
+  }
+});
+
+function errorBox(msg) {
+  return `<div class="error-box">${escapeHtml(msg)}</div>`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmt(n, digits) {
+  if (n === null || n === undefined || Number.isNaN(n)) return '--';
+  return Number(n).toLocaleString(undefined, { maximumFractionDigits: digits === undefined ? 2 : digits });
+}
+
+function renderCraftResult(data) {
+  const sampleBadge = data.is_sample_prices
+    ? '<span class="badge warn">using SAMPLE price data</span>' : '<span class="badge">live prices</span>';
+  const targetsHtml = data.targets.map(t =>
+    `<div class="muted" style="margin-top:2px;">${t.side}: <b>${escapeHtml(t.label)}</b> &rarr; ${t.mod_ids.map(escapeHtml).join(', ')}</div>`
+  ).join('');
+  return `
+    <div class="panel">
+      <h2>Result ${sampleBadge}</h2>
+      ${targetsHtml}
+      <div class="result-grid">
+        <div class="stat"><div class="value">${fmt(data.expected_cost_chaos)}</div><div class="label">Expected cost (chaos)</div></div>
+        <div class="stat"><div class="value">${fmt(data.expected_steps, 1)}</div><div class="label">Expected currency uses</div></div>
+        <div class="stat"><div class="value" style="font-size:14px;">${escapeHtml(data.first_action)}</div><div class="label">First action</div></div>
+      </div>
+    </div>`;
+}
+
+// ---------- scan tab ----------
+let scanRows = [];
+let sortKey = 'expected_profit_chaos';
+let sortDir = -1;
+
+async function loadRecipes() {
+  const wrap = $('#scan-table-wrap');
+  wrap.innerHTML = '<span class="loading">Loading...</span>';
+  try {
+    const res = await fetch('/api/recipes');
+    const data = await res.json();
+    if (!res.ok) { wrap.innerHTML = errorBox(data.error || 'request failed'); return; }
+    scanRows = data.results;
+    $('#scan-price-badge').innerHTML = data.is_sample_prices
+      ? '<span class="badge warn">using SAMPLE price data</span>' : '<span class="badge">live prices</span>';
+    renderScanTable();
+  } catch (e) {
+    wrap.innerHTML = errorBox(String(e));
+  }
+}
+
+function renderScanTable() {
+  const wrap = $('#scan-table-wrap');
+  const sorted = [...scanRows].sort((a, b) => {
+    const av = a[sortKey], bv = b[sortKey];
+    if (av === null || av === undefined) return 1;
+    if (bv === null || bv === undefined) return -1;
+    if (typeof av === 'string' || typeof bv === 'string') {
+      return String(av).localeCompare(String(bv)) * sortDir;
+    }
+    return (av - bv) * sortDir;
+  });
+  const rowsHtml = sorted.map(r => {
+    if (r.error) {
+      return `<tr><td class="name">${escapeHtml(r.name)}</td><td class="err" colspan="5">${escapeHtml(r.error)}</td></tr>`;
+    }
+    const profitClass = r.expected_profit_chaos >= 0 ? 'profit-pos' : 'profit-neg';
+    return `<tr>
+      <td class="name">${escapeHtml(r.name)}</td>
+      <td>${fmt(r.expected_cost_chaos)}</td>
+      <td>${fmt(r.expected_steps, 1)}</td>
+      <td>${fmt(r.sell_price_chaos)}</td>
+      <td class="${profitClass}">${r.expected_profit_chaos >= 0 ? '+' : ''}${fmt(r.expected_profit_chaos)}</td>
+      <td class="${profitClass}">${r.roi >= 0 ? '+' : ''}${fmt(r.roi * 100, 1)}%</td>
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `
+    <table>
+      <thead><tr>
+        <th data-key="name">Recipe</th>
+        <th data-key="expected_cost_chaos">Cost</th>
+        <th data-key="expected_steps">Steps</th>
+        <th data-key="sell_price_chaos">Sell</th>
+        <th data-key="expected_profit_chaos">Profit</th>
+        <th data-key="roi">ROI</th>
+      </tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>`;
+  $$('th[data-key]', wrap).forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.key;
+      sortDir = (sortKey === key) ? -sortDir : -1;
+      sortKey = key;
+      renderScanTable();
+    });
+  });
+}
+
+wireBaseInput($('#scan-base'));
+makeTargetRow($('#scan-prefixes'), 'prefix', $('#scan-base'), $('#scan-ilvl'));
+makeTargetRow($('#scan-suffixes'), 'suffix', $('#scan-base'), $('#scan-ilvl'));
+wireGroupReload('scan-base', 'scan-ilvl', 'scan-prefixes', 'scan-suffixes');
+
+$('#scan-evaluate').addEventListener('click', async () => {
+  const base = $('#scan-base').value.trim();
+  const ilvl = Number($('#scan-ilvl').value);
+  const sell = Number($('#scan-sell').value);
+  const baseCost = Number($('#scan-basecost').value);
+  const prefixes = collectTargets($('#scan-prefixes'));
+  const suffixes = collectTargets($('#scan-suffixes'));
+  const statusEl = $('#scan-status');
+  if (!base || (!prefixes.length && !suffixes.length)) {
+    statusEl.textContent = 'Enter a base item and at least one target mod.';
+    return;
+  }
+  statusEl.textContent = 'Evaluating...';
+  try {
+    const res = await fetch('/api/scan/custom', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: `${base} (custom)`, base_item: base, ilvl,
+        sell_price_chaos: sell, base_item_cost_chaos: baseCost,
+        prefixes, suffixes,
+      }),
+    });
+    const data = await res.json();
+    statusEl.textContent = '';
+    if (!res.ok) { statusEl.textContent = data.error || 'request failed'; return; }
+    scanRows = [data, ...scanRows];
+    renderScanTable();
+  } catch (e) {
+    statusEl.textContent = String(e);
+  }
+});
+
+loadRecipes();
+</script>
+</body>
+</html>

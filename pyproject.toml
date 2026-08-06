@@ -11,6 +11,9 @@ dependencies = [
 dev = [
     "pytest>=7.0",
 ]
+web = [
+    "flask>=3.0",
+]
 
 [project.scripts]
 poe1craft = "poe1crafter.cli:main"
@@ -21,6 +24,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+poe1crafter = ["webstatic/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

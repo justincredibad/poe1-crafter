@@ -2,15 +2,14 @@
 """Fetch a live currency/essence/fossil price snapshot from poe.ninja and
 save it in the schema poe1crafter.pricing.PriceBook expects.
 
-This project's dev sandbox blocks outbound requests to poe.ninja, so
-data/sample_prices.json ships as a hand-authored, clearly-labeled
-placeholder. Run this script from an environment with normal internet
-access to get real data:
+Writes to data/prices_live.json by default -- once that file exists, the
+CLI and web GUI prefer it automatically over the illustrative
+data/sample_prices.json placeholder (see pricing.DEFAULT_PRICES_PATH).
+Re-run this periodically (prices drift, especially early in a league) or
+whenever the league changes:
 
     python scripts/fetch_poe_ninja_prices.py Standard
     python scripts/fetch_poe_ninja_prices.py Settlers --out data/prices_settlers.json
-
-Then point the scanner/CLI at the resulting file instead of the sample.
 """
 
 from __future__ import annotations
@@ -22,18 +21,16 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from poe1crafter.pricing import fetch_poe_ninja_snapshot  # noqa: E402
+from poe1crafter.pricing import LIVE_PRICES_PATH, fetch_poe_ninja_snapshot  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("league", help='PoE league name, e.g. "Standard" or the current challenge league')
-    parser.add_argument("--out", default=None, help="output path (default: data/sample_prices.json)")
+    parser.add_argument("--out", default=None, help=f"output path (default: {LIVE_PRICES_PATH})")
     args = parser.parse_args()
 
-    out_path = pathlib.Path(args.out) if args.out else (
-        pathlib.Path(__file__).resolve().parent.parent / "data" / "sample_prices.json"
-    )
+    out_path = pathlib.Path(args.out) if args.out else LIVE_PRICES_PATH
     print(f"fetching poe.ninja prices for league {args.league!r}...")
     snapshot = fetch_poe_ninja_snapshot(args.league)
     out_path.parent.mkdir(parents=True, exist_ok=True)

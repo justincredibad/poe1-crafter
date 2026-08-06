@@ -95,6 +95,35 @@ pip install -e ".[dev]"
 pytest
 ```
 
+## GUI
+
+A local web GUI wraps the same `craft`/`scan` logic behind a browser
+interface -- no data leaves your machine, it's just a thin frontend over
+the same solver.
+
+```
+pip install -e ".[web]"
+poe1craft serve
+```
+
+Then open <http://127.0.0.1:5000>. Two tabs:
+
+- **Craft Calculator** -- pick a base item and item level, add prefix/suffix
+  target mod groups (the tier dropdown/count updates from the real affix
+  pool as you type), hit Solve. Same output as `poe1craft craft`.
+- **Profit Scanner** -- shows `data/recipes.json` ranked by expected
+  profit (click column headers to re-sort), plus a form to price your own
+  ad-hoc recipe against the same base-item/target-mod picker without
+  editing the JSON file.
+
+Both pages show a warning badge when the active price data is the
+illustrative sample rather than a real snapshot. `--prices`/`--recipes`
+point `serve` at alternate files the same way the CLI's flags do; `--host`/
+`--port` control the bind address (default `127.0.0.1:5000`, local-only).
+
+This is Flask's built-in development server -- fine for personal/local
+use, not meant to be exposed to the internet as-is.
+
 ## The model, precisely
 
 ### States and actions
@@ -192,17 +221,22 @@ tunable.
 ## Data sources
 
 - **Affix pool, essences, fossils**: [RePoE](https://github.com/brather1ng/RePoE)
-  (`data/repoe/*.json`, fetched via `scripts/fetch_repoe_data.py`). This
-  sandbox's network policy only allows `raw.githubusercontent.com`, which
-  is where the snapshot came from; re-run the script whenever you want a
-  fresher one.
+  (`data/repoe/*.json`, fetched via `scripts/fetch_repoe_data.py`, mirrored
+  off `raw.githubusercontent.com`). Re-run the script whenever you want a
+  fresher snapshot.
 - **Prices**: `data/sample_prices.json` is **hand-authored illustrative
-  data**, not a live poe.ninja snapshot -- this sandbox's network policy
-  blocks `poe.ninja` outright. Run `scripts/fetch_poe_ninja_prices.py
-  <league>` from an environment with normal internet access to get real
-  currency/essence/fossil prices; `pricing.PriceBook.is_sample_data()`
-  tells you which kind of data you're looking at, and both the `craft` and
-  `scan` CLI commands print a warning when they're using the sample.
+  data**, not real market prices -- kept around as a deterministic
+  fallback/demo dataset. `scripts/fetch_poe_ninja_prices.py <league>`
+  fetches a real snapshot from poe.ninja's exchange API and writes it to
+  `data/prices_live.json` by default; once that file exists,
+  `pricing.DEFAULT_PRICES_PATH` (and so the CLI and GUI, unless `--prices`
+  points elsewhere) prefer it automatically over the sample.
+  `pricing.PriceBook.is_sample_data()` tells you which kind of data you're
+  looking at, and both the CLI and GUI show a warning when they're using
+  the sample. Re-run the fetch script periodically -- prices drift, and
+  it's tied to whatever league you last fetched (e.g. `data/prices_live.json`
+  in this repo is a Standard/current-league Allflame snapshot; nothing
+  re-fetches it automatically).
 - **Finished-item sell prices** (`data/recipes.json`'s
   `sell_price_chaos`): a market judgment call, the same way it is for a
   human crafter checking trade-site comps. poe.ninja doesn't price the
@@ -223,10 +257,13 @@ src/poe1crafter/
   simulate.py      Monte Carlo cross-check against the analytical model
   pricing.py       currency/item price lookup (poe.ninja fetch + local snapshot)
   scan.py          ranks a recipe catalog by expected profit
-  cli.py           `poe1craft craft` / `poe1craft scan`
+  cli.py           `poe1craft craft` / `poe1craft scan` / `poe1craft serve`
+  webapp.py        Flask app powering the local GUI (poe1craft serve)
+  webstatic/       single-page GUI frontend (vanilla HTML/CSS/JS, no build step)
 data/
   repoe/           RePoE game-data snapshot
   sample_prices.json   illustrative price snapshot (NOT live data)
+  prices_live.json     real poe.ninja snapshot (written by the fetch script; preferred by default when present)
   recipes.json     example crafting recipes for the scanner
 scripts/
   fetch_repoe_data.py       re-download the RePoE snapshot
